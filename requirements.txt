@@ -1,0 +1,9 @@
+# LGU Smart Campus — Python Dependencies
+# Install all at once:   pip install -r requirements.txt
+# Or install individually (commands in brackets):
+
+flask==3.0.0                          # [pip install flask==3.0.0]              — web framework (Part 1 only needs this)
+ultralytics>=8.3.0                    # [pip install ultralytics>=8.3.0]        — YOLOv8 detection (Part 2)
+opencv-python-headless==4.9.0.80      # [pip install opencv-python-headless==4.9.0.80]  — video decode & frame ops (Part 2)
+numpy<2                               # [pip install "numpy<2"]                 — required by OpenCV/torch
+Pillow==10.2.0                        # [pip install Pillow==10.2.0]            — image utils
