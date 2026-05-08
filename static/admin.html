@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — LGU Smart Campus</title>
+<link rel="stylesheet" href="/static/theme.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+.container{max-width:1400px;margin:0 auto;padding:24px}
+@media(max-width:768px){ .container{padding:14px} }
+
+.tabs{display:flex;gap:4px;margin-bottom:24px;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab{padding:11px 20px;background:transparent;border:none;color:var(--text-muted);font-family:var(--font-display);font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.tab.active{color:var(--highlight);border-bottom-color:var(--highlight)}
+.tab:hover:not(.active){color:var(--text-primary)}
+
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+.card{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:22px;margin-bottom:20px}
+.card h2{font-size:18px;font-weight:700;margin-bottom:6px}
+.card .sub{color:var(--text-secondary);font-size:12px;margin-bottom:16px}
+
+/* Upload zone */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--r-md);padding:40px 20px;text-align:center;cursor:pointer;transition:all .2s}
+.upload-zone:hover{border-color:var(--accent);background:var(--bg-elevated)}
+.upload-zone.drag{border-color:var(--highlight);background:var(--highlight-bg)}
+.upload-zone .icon{font-size:40px;margin-bottom:10px;opacity:.6}
+.upload-zone p{font-size:13px;color:var(--text-secondary)}
+.upload-zone strong{color:var(--text-primary)}
+.upload-zone code{color:var(--accent)}
+
+.btn{padding:10px 18px;border:none;border-radius:var(--r-sm);background:var(--accent);color:var(--bg-sunken);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit}
+.btn:hover{background:var(--accent-hover)}
+.btn.secondary{background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border)}
+.btn.secondary:hover{border-color:var(--accent);color:var(--accent)}
+.btn.danger{background:var(--status-busy-bg);color:var(--status-busy);border:1px solid rgba(224,122,114,.3)}
+.btn.danger:hover{background:rgba(224,122,114,.2)}
+.btn.small{padding:6px 12px;font-size:11px}
+
+.status-msg{padding:10px 14px;border-radius:var(--r-sm);font-size:12px;margin-top:12px;display:none}
+.status-msg.ok{background:var(--status-free-bg);color:var(--status-free);display:block}
+.status-msg.err{background:var(--status-busy-bg);color:var(--status-busy);display:block}
+
+/* Calibration */
+.calib-grid{display:grid;grid-template-columns:1fr 360px;gap:20px;min-height:600px}
+@media(max-width:900px){ .calib-grid{grid-template-columns:1fr} }
+
+.cam-workspace{background:var(--bg-sunken);border:1px solid var(--border);border-radius:var(--r-md);padding:14px}
+.cam-toolbar{display:flex;gap:10px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.cam-toolbar select,.cam-toolbar input{padding:9px 12px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);font-family:inherit;font-size:12px;outline:none}
+.cam-toolbar select:focus,.cam-toolbar input:focus{border-color:var(--accent)}
+
+.frame-wrap{position:relative;background:#000;border-radius:var(--r-sm);overflow:hidden;min-height:400px;display:flex;align-items:center;justify-content:center}
+.frame-wrap img{display:block;max-width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.frame-wrap .placeholder{color:var(--text-muted);padding:40px;text-align:center;font-size:13px}
+
+#drawCanvas{position:absolute;top:0;left:0;cursor:crosshair}
+
+.hint{font-size:11px;color:var(--text-secondary);margin-top:10px;padding:10px;background:var(--bg-primary);border-radius:var(--r-sm);border:1px solid var(--border);line-height:1.6}
+.hint strong{color:var(--highlight)}
+
+.spots-sidebar{background:var(--bg-sunken);border:1px solid var(--border);border-radius:var(--r-md);padding:14px;overflow-y:auto;max-height:700px}
+.spots-sidebar h3{font-size:14px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.spots-sidebar h3 span{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);font-weight:500}
+
+.spot-item{background:var(--bg-primary);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:6px;font-size:12px}
+.spot-item-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.spot-item .sid{font-weight:600;font-family:var(--font-mono)}
+.spot-item .cam-tag{font-size:10px;padding:2px 8px;border-radius:4px;background:var(--accent-bg);color:var(--accent);font-weight:600}
+.spot-item .cam-tag.backup{background:var(--highlight-bg);color:var(--highlight)}
+.spot-item .actions{display:flex;gap:6px;margin-top:6px}
+.spot-item .actions .btn{flex:1;padding:5px 8px;font-size:10px}
+
+.empty-state{text-align:center;padding:30px 10px;color:var(--text-muted);font-size:12px}
+
+/* New-camera section */
+.new-cam-info{background:var(--bg-elevated);padding:14px 16px;border-radius:var(--r-sm);border-left:3px solid var(--highlight);font-size:12px;line-height:1.7;color:var(--text-secondary)}
+.new-cam-info code{background:var(--bg-primary);padding:2px 6px;border-radius:4px;color:var(--accent);font-family:var(--font-mono);font-size:11px}
+.new-cam-info strong{color:var(--text-primary)}
+</style>
+</head>
+<body>
+
+<div class="lgu-topbar">
+  <div class="lgu-logo"><img src="/static/logo.png" alt="LGU"></div>
+  <div class="lgu-brand">LGU Smart Campus <span class="mode-tag">Admin</span></div>
+  <a class="lgu-nav-btn" href="/dashboard">Dashboard</a>
+  <a class="lgu-nav-btn" href="/parking">Parking</a>
+  <a class="lgu-nav-btn" href="/">Home</a>
+  <div class="lgu-spacer"></div>
+  <button class="lgu-logout" onclick="logout()">Logout</button>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(event,'timetable')">Timetable</button>
+    <button class="tab" onclick="switchTab(event,'parking')">Parking Calibration</button>
+    <button class="tab" onclick="switchTab(event,'newcam')">Add New Camera</button>
+  </div>
+
+  <!-- TIMETABLE TAB -->
+  <div class="tab-panel active" id="tab-timetable">
+    <div class="card">
+      <h2>Upload New Timetable</h2>
+      <p class="sub">Replace the current timetable.json with a new version. The database will be automatically rebuilt.</p>
+      <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon">📄</div>
+        <p><strong>Click to choose file</strong> or drag &amp; drop</p>
+        <p style="margin-top:4px">Only <code>.json</code> files are accepted</p>
+      </div>
+      <input type="file" id="fileInput" accept=".json" style="display:none" onchange="uploadFile(this.files[0])">
+      <div class="status-msg" id="uploadStatus"></div>
+    </div>
+  </div>
+
+  <!-- PARKING CALIBRATION TAB -->
+  <div class="tab-panel" id="tab-parking">
+    <div class="card">
+      <h2>Parking Spot Calibration</h2>
+      <p class="sub">Draw rectangles on each camera's frame to define virtual parking spots. Spot IDs must match the SVG map (Spot_1 to Spot_42).</p>
+
+      <div class="calib-grid">
+        <div class="cam-workspace">
+          <div class="cam-toolbar">
+            <select id="cameraSelect" onchange="loadCameraFrame()">
+              <option value="">— Select a camera —</option>
+            </select>
+            <button class="btn secondary" onclick="loadCameraFrame()">🔄 Refresh Frame</button>
+            <input type="text" id="spotIdInput" placeholder="e.g. Spot_3" style="width:140px">
+            <select id="isPrimary">
+              <option value="1">Primary</option>
+              <option value="0">Backup</option>
+            </select>
+            <button class="btn" onclick="saveCurrentSpot()">💾 Save Spot</button>
+            <button class="btn secondary" onclick="clearCurrentDraw()">Clear Draw</button>
+          </div>
+          <div class="frame-wrap" id="frameWrap">
+            <div class="placeholder">Select a camera to load a frame</div>
+          </div>
+          <div class="hint">
+            <strong>How to draw:</strong> Click and drag on the frame to draw a rectangle around a parking slot.
+            Type the corresponding spot ID (matching your SVG map) in the input above, then click Save.
+            Use <strong>Primary</strong> for the main camera covering that spot, <strong>Backup</strong> for overlapping coverage.
+          </div>
+        </div>
+
+        <div class="spots-sidebar">
+          <h3>Virtual Spots <span id="spotCount">0 saved</span></h3>
+          <div id="spotsList">
+            <div class="empty-state">No virtual spots yet. Select a camera and draw spots on the frame.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW CAMERA TAB (guide only) -->
+  <div class="tab-panel" id="tab-newcam">
+    <div class="card">
+      <h2>Add a New Camera Pipeline</h2>
+      <p class="sub">Adding another camera is as simple as editing one JSON file. The detection engine auto-discovers all cameras.</p>
+
+      <div class="new-cam-info">
+        <strong>Step 1 — Drop the video into:</strong><br>
+        <code>static/parking_feeds/Cam4.mp4</code><br><br>
+
+        <strong>Step 2 — Add the camera to <code>config/cameras.json</code>:</strong>
+        <pre style="margin-top:10px;padding:12px;background:var(--bg-primary);border-radius:6px;overflow-x:auto;font-family:var(--font-mono);font-size:11px;color:var(--text-primary);border:1px solid var(--border)">{
+  "Cam4": {
+    "source": "static/parking_feeds/Cam4.mp4",
+    "type": "file",
+    "primary_spots": ["Spot_29", "Spot_30", "Spot_31"],
+    "backup_spots": []
+  }
+}</pre>
+
+        <strong>Step 3 — Restart the parking engine:</strong><br>
+        <code>python parking_engine.py</code><br><br>
+
+        <strong>Step 4 — Come back here to "Parking Calibration" tab.</strong> Cam4 will appear in the dropdown. Draw rectangles and save spots.<br><br>
+
+        <strong>For RTSP live streams</strong> (future): set <code>"type": "rtsp"</code> and <code>"source": "rtsp://..."</code>. Then uncomment the RTSP block in <code>parking_engine.py</code> around line 120.<br><br>
+
+        Everything else — database columns, frontend map colors, admin UI — updates automatically.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function switchTab(ev,name){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(p=>p.classList.remove("active"));
+  ev.target.classList.add("active");
+  document.getElementById("tab-"+name).classList.add("active");
+  if(name==="parking"){ loadCameras(); loadSpots(); }
+}
+
+// ═══════════════════════════════════════════════════
+//  TIMETABLE UPLOAD
+// ═══════════════════════════════════════════════════
+const dropZone = document.getElementById("dropZone");
+["dragenter","dragover"].forEach(e=>dropZone.addEventListener(e,(ev)=>{ev.preventDefault();dropZone.classList.add("drag")}));
+["dragleave","drop"].forEach(e=>dropZone.addEventListener(e,(ev)=>{ev.preventDefault();dropZone.classList.remove("drag")}));
+dropZone.addEventListener("drop",(ev)=>{ if(ev.dataTransfer.files.length) uploadFile(ev.dataTransfer.files[0]); });
+
+async function uploadFile(file){
+  const s = document.getElementById("uploadStatus");
+  s.className = "status-msg";
+  if(!file) return;
+  if(!file.name.endsWith(".json")){
+    s.className="status-msg err"; s.textContent="Only .json files accepted."; return;
+  }
+  const fd = new FormData(); fd.append("file", file);
+  s.className="status-msg ok"; s.textContent="Uploading...";
+  try {
+    const r = await fetch("/api/admin/upload_timetable",{method:"POST",body:fd});
+    const d = await r.json();
+    if(d.ok){ s.className="status-msg ok"; s.textContent=`✓ Imported ${d.entries} entries successfully.`; }
+    else { s.className="status-msg err"; s.textContent="Error: "+(d.error||"Upload failed"); }
+  } catch(e){ s.className="status-msg err"; s.textContent="Connection error"; }
+}
+
+// ═══════════════════════════════════════════════════
+//  PARKING CALIBRATION
+// ═══════════════════════════════════════════════════
+let drawCanvas=null, ctx=null, currentImg=null;
+let isDrawing=false, drawStart=null, currentRect=null, imgScale=1;
+
+async function loadCameras(){
+  const r = await fetch("/api/cameras");
+  const cams = await r.json();
+  const sel = document.getElementById("cameraSelect");
+  const val = sel.value;
+  sel.innerHTML = '<option value="">— Select a camera —</option>' +
+    Object.entries(cams).map(([id,cfg]) => {
+      const p = (cfg.primary_spots||[]).length;
+      const b = (cfg.backup_spots||[]).length;
+      return `<option value="${id}">${id} (${p} primary${b?", "+b+" backup":""})</option>`;
+    }).join("");
+  if(val) sel.value = val;
+}
+
+async function loadCameraFrame(){
+  const cam = document.getElementById("cameraSelect").value;
+  const wrap = document.getElementById("frameWrap");
+  if(!cam){ wrap.innerHTML='<div class="placeholder">Select a camera to load a frame</div>'; return; }
+  wrap.innerHTML='<div class="placeholder">Loading frame...</div>';
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    wrap.innerHTML = "";
+    wrap.appendChild(img);
+    drawCanvas = document.createElement("canvas");
+    drawCanvas.id = "drawCanvas";
+    wrap.appendChild(drawCanvas);
+    drawCanvas.width = img.naturalWidth;
+    drawCanvas.height = img.naturalHeight;
+    drawCanvas.style.width = img.offsetWidth + "px";
+    drawCanvas.style.height = img.offsetHeight + "px";
+    imgScale = img.naturalWidth / img.offsetWidth;
+    ctx = drawCanvas.getContext("2d");
+    currentImg = img;
+    currentRect = null;
+    attachDrawHandlers();
+    drawExistingSpots();
+  };
+  img.onerror = () => {
+    wrap.innerHTML = `<div class="placeholder" style="color:var(--status-busy)">Cannot load frame.<br>Make sure <code>static/parking_feeds/${cam}.mp4</code> exists.</div>`;
+  };
+  img.src = `/api/admin/camera_frame/${cam}?t=${Date.now()}`;
+}
+
+function attachDrawHandlers(){
+  drawCanvas.onmousedown = (e)=>{
+    const r = drawCanvas.getBoundingClientRect();
+    isDrawing = true;
+    drawStart = { x:(e.clientX-r.left)*imgScale, y:(e.clientY-r.top)*imgScale };
+  };
+  drawCanvas.onmousemove = (e)=>{
+    if(!isDrawing) return;
+    const r = drawCanvas.getBoundingClientRect();
+    const x = (e.clientX-r.left)*imgScale;
+    const y = (e.clientY-r.top)*imgScale;
+    currentRect = { x:Math.min(drawStart.x,x), y:Math.min(drawStart.y,y),
+                    w:Math.abs(x-drawStart.x), h:Math.abs(y-drawStart.y) };
+    redraw();
+  };
+  drawCanvas.onmouseup = ()=>{ isDrawing=false; };
+  drawCanvas.onmouseleave = ()=>{ isDrawing=false; };
+}
+
+function redraw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,drawCanvas.width,drawCanvas.height);
+  drawExistingSpots();
+  if(currentRect){
+    ctx.strokeStyle="#d4b07a"; ctx.lineWidth=3; ctx.setLineDash([6,3]);
+    ctx.strokeRect(currentRect.x,currentRect.y,currentRect.w,currentRect.h);
+    ctx.setLineDash([]);
+    ctx.fillStyle="rgba(212,176,122,0.2)";
+    ctx.fillRect(currentRect.x,currentRect.y,currentRect.w,currentRect.h);
+  }
+}
+
+async function drawExistingSpots(){
+  if(!ctx) return;
+  const cam = document.getElementById("cameraSelect").value;
+  if(!cam) return;
+  try {
+    const r = await fetch(`/api/admin/virtual_spots?camera=${cam}`);
+    const spots = await r.json();
+    spots.forEach(s => {
+      const poly = s.polygon;
+      ctx.strokeStyle="#5cbe8e"; ctx.lineWidth=2;
+      ctx.fillStyle="rgba(92,190,142,0.2)";
+      ctx.beginPath();
+      ctx.moveTo(poly[0][0],poly[0][1]);
+      poly.slice(1).forEach(p => ctx.lineTo(p[0],p[1]));
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      const cx = poly.reduce((a,p)=>a+p[0],0)/poly.length;
+      const cy = poly.reduce((a,p)=>a+p[1],0)/poly.length;
+      ctx.fillStyle="#ffffff"; ctx.font="bold 18px Outfit,sans-serif";
+      ctx.textAlign="center";
+      ctx.strokeStyle="#000"; ctx.lineWidth=3;
+      ctx.strokeText(s.spot_id.replace("Spot_",""), cx, cy);
+      ctx.fillText(s.spot_id.replace("Spot_",""), cx, cy);
+    });
+  } catch(e){}
+}
+
+function clearCurrentDraw(){ currentRect=null; redraw(); }
+
+async function saveCurrentSpot(){
+  const cam = document.getElementById("cameraSelect").value;
+  const spotId = document.getElementById("spotIdInput").value.trim();
+  const isPrimary = document.getElementById("isPrimary").value;
+  if(!cam){ alert("Select a camera first"); return; }
+  if(!spotId){ alert("Enter a Spot ID (e.g. Spot_3)"); return; }
+  if(!spotId.match(/^Spot_\d+$/)){ alert("Spot ID must be Spot_<number>"); return; }
+  if(!currentRect){ alert("Draw a rectangle on the frame first"); return; }
+  const polygon = [
+    [currentRect.x, currentRect.y],
+    [currentRect.x+currentRect.w, currentRect.y],
+    [currentRect.x+currentRect.w, currentRect.y+currentRect.h],
+    [currentRect.x, currentRect.y+currentRect.h],
+  ];
+  const r = await fetch("/api/admin/virtual_spots",{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({spot_id:spotId, camera_id:cam, polygon, is_primary:isPrimary==="1"})
+  });
+  const d = await r.json();
+  if(d.ok){
+    currentRect = null;
+    document.getElementById("spotIdInput").value = "";
+    redraw();
+    loadSpots();
+  } else alert("Error: "+(d.error||"Save failed"));
+}
+
+async function loadSpots(){
+  const r = await fetch("/api/admin/virtual_spots");
+  const spots = await r.json();
+  const list = document.getElementById("spotsList");
+  document.getElementById("spotCount").textContent = `${spots.length} saved`;
+  if(!spots.length){
+    list.innerHTML = '<div class="empty-state">No virtual spots yet. Select a camera and draw spots on the frame.</div>';
+    return;
+  }
+  const byCam = {};
+  spots.forEach(s => { if(!byCam[s.camera_id]) byCam[s.camera_id]=[]; byCam[s.camera_id].push(s); });
+  list.innerHTML = Object.entries(byCam).map(([cam, cs]) => `
+    <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 6px;font-weight:600">${cam}</div>
+    ${cs.map(s => `
+      <div class="spot-item">
+        <div class="spot-item-row">
+          <span class="sid">${s.spot_id}</span>
+          <span class="cam-tag${s.is_primary?'':' backup'}">${s.is_primary?"PRIMARY":"BACKUP"}</span>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono)">4-point polygon</div>
+        <div class="actions">
+          <button class="btn secondary small" onclick="editSpot('${s.spot_id}','${s.camera_id}')">Re-draw</button>
+          <button class="btn danger small" onclick="deleteSpot('${s.spot_id}')">Delete</button>
+        </div>
+      </div>
+    `).join("")}
+  `).join("");
+}
+
+async function deleteSpot(spotId){
+  if(!confirm(`Delete ${spotId}?`)) return;
+  await fetch(`/api/admin/virtual_spots/${spotId}`,{method:"DELETE"});
+  loadSpots(); redraw();
+}
+
+function editSpot(spotId, cameraId){
+  document.getElementById("cameraSelect").value = cameraId;
+  document.getElementById("spotIdInput").value = spotId;
+  loadCameraFrame();
+  alert(`Draw a new rectangle for ${spotId} and click Save to replace.`);
+}
+
+async function logout(){
+  await fetch("/admin/logout",{method:"POST"});
+  location.href = "/";
+}
+
+// Auto-load cameras on boot
+loadCameras();
+</script>
+</body>
+</html>

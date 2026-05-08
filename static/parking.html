@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LGU Smart Campus — Parking</title>
+<link rel="stylesheet" href="/static/theme.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<style>
+/* ── Global mobile containment ── */
+html { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: inherit; }
+@media (max-width: 768px) {
+  html, body { width: 100%; max-width: 100vw; overflow: hidden; height: 100%; }
+}
+
+.main{position:relative;height:calc(100vh - 54px);overflow:hidden}
+@media (max-width:768px){ .main{height:calc(100dvh - 54px)} }
+
+#svgContainer{width:100%;height:100%;background:var(--bg-sunken);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#svgContainer svg{width:100%!important;height:100%!important}
+#svgContainer svg [id^="Spot_"]{cursor:pointer;transition:fill .3s,stroke .3s}
+#svgContainer svg [id^="Spot_"]:hover{filter:brightness(1.25)}
+
+.page-title{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:8px 20px;font-size:14px;font-weight:700;letter-spacing:1px;color:var(--highlight);box-shadow:var(--shadow-sm)}
+
+/* Floor badge — top-right corner so it doesn't crowd bottom row */
+.floor-badge{position:absolute;right:14px;top:14px;z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:8px 14px;font-family:var(--font-mono);font-size:13px;box-shadow:var(--shadow-sm)}
+.floor-badge .fb-label{font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px}
+.floor-badge .fb-val{font-size:13px;font-weight:700;color:var(--highlight);margin-top:2px}
+
+/* Zoom controls — slider style */
+.zoom-ctrl{position:absolute;left:14px;bottom:14px;z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px;box-shadow:var(--shadow-sm);width:40px}
+.zoom-icon{width:32px;height:15px;border:none;background:transparent;color:var(--text-primary);font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .15s,background .15s;border-radius:4px;padding:0;line-height:1;font-family:inherit}
+.zoom-icon:hover{background:var(--bg-elevated);color:var(--accent)}
+.zoom-icon.zoom-reset{font-size:14px;border-top:1px solid var(--border);border-radius:0;width:100%;padding:4px 0;margin-top:4px;height:auto}
+.zoom-icon.zoom-reset:hover{background:var(--bg-elevated)}
+.zoom-slider-wrap{position:relative;height:80px;width:32px;display:flex;align-items:center;justify-content:center}
+.zoom-slider{-webkit-appearance:none;appearance:none;background:transparent;width:90px;height:32px;transform:rotate(-90deg);transform-origin:center;margin:0;padding:0;cursor:pointer}
+.zoom-slider:focus{outline:none}
+.zoom-slider::-webkit-slider-runnable-track{height:4px;background:var(--border);border-radius:2px}
+.zoom-slider::-moz-range-track{height:4px;background:var(--border);border-radius:2px;border:none}
+.zoom-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg-surface);margin-top:-5px;cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .12s}
+.zoom-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg-surface);cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .12s}
+.zoom-slider:hover::-webkit-slider-thumb{transform:scale(1.18)}
+.zoom-slider:hover::-moz-range-thumb{transform:scale(1.18)}
+.zoom-slider:active::-webkit-slider-thumb{cursor:grabbing}
+.zoom-slider:active::-moz-range-thumb{cursor:grabbing}
+
+/* Legend — bottom-center with breathing room */
+.legend{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 18px;display:flex;gap:18px;font-size:12px;font-weight:600;box-shadow:var(--shadow-sm)}
+.legend-item{display:flex;align-items:center;gap:8px}
+.legend-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+.legend-dot.free{background:var(--status-free)}
+.legend-dot.occ{background:var(--status-busy)}
+.legend-dot.unk{background:var(--status-gray)}
+
+.popup{position:absolute;z-index:900;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:14px 16px;display:none;min-width:200px;box-shadow:var(--shadow-md)}
+.popup.open{display:block}
+.popup h3{font-size:14px;font-weight:700;margin-bottom:6px}
+.popup .status{padding:3px 10px;border-radius:4px;font-size:10px;font-weight:600;text-transform:uppercase;display:inline-block;margin-top:4px}
+.popup .status.free{background:var(--status-free-bg);color:var(--status-free)}
+.popup .status.occupied{background:var(--status-busy-bg);color:var(--status-busy)}
+.popup .status.unknown{background:var(--status-gray-bg);color:var(--text-muted)}
+
+@media (max-width: 768px){
+  html, body { width:100%; height:100%; overflow:hidden; max-width:100vw; }
+  .main{height:calc(100dvh - 78px)!important; touch-action:none; overflow:hidden;}
+  #svgContainer{touch-action:none; position:absolute; inset:0; overflow:hidden;}
+  #svgContainer svg{touch-action:none;}
+
+  /* 2-row header */
+  .lgu-topbar{
+    flex-wrap:wrap;
+    height:auto!important;
+    min-height:54px;
+    padding:6px 8px 4px;
+    gap:0;
+    row-gap:4px;
+    align-items:center;
+  }
+  .lgu-logo{order:0;flex-shrink:0;}
+  .lgu-brand{order:1;flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lgu-spacer{order:2;flex:1;}
+  .lgu-live{display:none!important;}
+  .lgu-clock{order:3;font-size:11px;white-space:nowrap;}
+  .lgu-clock::after{content:"";display:block;width:100vw;}
+  .lgu-chip{order:10;font-size:10px;padding:3px 8px;white-space:nowrap;flex-shrink:0;}
+
+  .lgu-nav-btn{order:11;font-size:10px;padding:4px 8px;white-space:nowrap;flex-shrink:0;margin-left:8px;}
+  
+  .lgu-logout{order:12;font-size:10px;padding:4px 8px;margin-left:auto;flex-shrink:0;}
+
+  .page-title{font-size:11px;padding:6px 12px;top:10px;letter-spacing:.5px}
+  .legend{font-size:10px;padding:8px 12px;gap:12px;bottom:20px}
+  .legend-dot{width:10px;height:10px}
+  .floor-badge{padding:5px 10px;right:10px;top:50px}
+  .floor-badge .fb-label{font-size:8px}
+  .floor-badge .fb-val{font-size:11px}
+  .zoom-ctrl{left:10px;bottom:25px}
+  /* Hide slider on mobile (pinch-to-zoom is used instead). Comment out the next line to bring it back. */
+  .zoom-ctrl{display:none !important}
+}
+</style>
+</head>
+<body>
+
+<div class="lgu-topbar">
+  <div class="lgu-logo"><img src="/static/logo.png" alt="LGU"></div>
+  <div class="lgu-brand">LGU Smart Campus <span class="mode-tag">Parking</span></div>
+  <a class="lgu-nav-btn" href="/dashboard">← Navigation</a>
+  <div class="lgu-chip free" id="cFree">– free</div>
+  <div class="lgu-chip busy" id="cOcc">– occupied</div>
+  <div class="lgu-chip gray hide-mobile" id="cUnk">– unknown</div>
+  <div class="lgu-spacer"></div>
+  <div class="lgu-live hide-mobile"><div class="dot"></div>LIVE</div>
+  <div class="lgu-clock" id="clock"></div>
+  <button class="lgu-logout" onclick="location.href='/'">Logout</button>
+</div>
+
+<div class="main">
+  <div class="page-title">PARKING — BASEMENT</div>
+  <div id="svgContainer"></div>
+
+  <div class="zoom-ctrl">
+    <button class="zoom-icon" onclick="zoomIn()" aria-label="Zoom in">+</button>
+    <div class="zoom-slider-wrap">
+      <input type="range" class="zoom-slider" id="zoomSlider" min="0" max="100" value="50" aria-label="Zoom level">
+    </div>
+    <button class="zoom-icon" onclick="zoomOut()" aria-label="Zoom out">−</button>
+    <button class="zoom-icon zoom-reset" onclick="zoomReset()" aria-label="Reset zoom">⟲</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot free"></div>Free</div>
+    <div class="legend-item"><div class="legend-dot occ"></div>Occupied</div>
+    <div class="legend-item"><div class="legend-dot unk"></div>No Camera</div>
+  </div>
+
+  <div class="floor-badge">
+    <div class="fb-label">Current floor</div>
+    <div class="fb-val">BASEMENT</div>
+  </div>
+
+  <div class="popup" id="spotPopup"></div>
+</div>
+
+<script>
+let svgPanZoom = null;
+let spotStatuses = {};
+
+function tick(){
+  document.getElementById("clock").textContent =
+    new Date().toLocaleTimeString("en-PK",{hour:"2-digit",minute:"2-digit",hour12:true});
+}
+setInterval(tick,1000); tick();
+
+async function api(u){ try { return await (await fetch(u)).json(); } catch(e){ return null; } }
+
+async function loadMap(){
+  const container = document.getElementById("svgContainer");
+  document.getElementById("spotPopup").classList.remove("open");
+  try {
+    const resp = await fetch("/static/maps/Parking_Basement.svg");
+    if(!resp.ok) throw new Error("not found");
+    container.innerHTML = await resp.text();
+    const svg = container.querySelector("svg");
+    if(!svg){ container.innerHTML = '<div style="color:var(--status-busy);padding:40px">Invalid SVG</div>'; return; }
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    svg.setAttribute("preserveAspectRatio","xMidYMid meet");
+
+    try {
+      const spots = Array.from(svg.querySelectorAll('[id^="Spot_"]'));
+      if(spots.length){
+        let mnx=Infinity,mny=Infinity,mxx=-Infinity,mxy=-Infinity;
+        spots.forEach(el=>{
+          const b=el.getBBox();
+          if(!b.width) return;
+          mnx=Math.min(mnx,b.x); mny=Math.min(mny,b.y);
+          mxx=Math.max(mxx,b.x+b.width); mxy=Math.max(mxy,b.y+b.height);
+        });
+        if(isFinite(mnx)){
+          const px=(mxx-mnx)*0.15, py=(mxy-mny)*0.2;
+          svg.setAttribute("viewBox",`${mnx-px} ${mny-py} ${mxx-mnx+px*2} ${mxy-mny+py*2}`);
+        }
+      }
+    } catch(e){}
+
+    const isMobile = window.innerWidth <= 768;
+
+    if(isMobile){
+      // Mobile: disable built-in touch, use our own pinch-to-midpoint zoom
+      svgPanZoom = window.svgPanZoom(svg, {
+        zoomEnabled:true, controlIconsEnabled:false, fit:true, center:true,
+        minZoom:0.5, maxZoom:20, zoomScaleSensitivity:0.4,
+        dblClickZoomEnabled:false,
+        mouseWheelZoomEnabled:false,
+        preventMouseEventsDefault:true,
+        eventsListenerElement: document.createElement('div'), // dummy disables internal touch
+      });
+
+      const TAP_MOVE=10, TAP_TIME=300;
+      let t1x=0,t1y=0,t1t=0,tValid=false;
+      let pinchDist0=0,pinching=false;
+      let panX0=0,panY0=0,panStartPan=null;
+
+      function dist2(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1]); }
+      function midpoint(a,b){ return [(a[0]+b[0])/2,(a[1]+b[1])/2]; }
+
+      svg.addEventListener('touchstart', ev=>{
+        ev.preventDefault();
+        if(ev.touches.length===1){
+          t1x=ev.touches[0].clientX; t1y=ev.touches[0].clientY; t1t=Date.now();
+          tValid=true; pinching=false;
+          panX0=t1x; panY0=t1y; panStartPan=svgPanZoom.getPan();
+        } else if(ev.touches.length===2){
+          tValid=false; pinching=true;
+          const a=[ev.touches[0].clientX,ev.touches[0].clientY];
+          const b=[ev.touches[1].clientX,ev.touches[1].clientY];
+          pinchDist0=dist2(a,b);
+          panStartPan=svgPanZoom.getPan();
+        }
+      },{passive:false});
+
+      svg.addEventListener('touchmove', ev=>{
+        ev.preventDefault();
+        if(ev.touches.length===1 && !pinching && panStartPan){
+          const dx=ev.touches[0].clientX-panX0;
+          const dy=ev.touches[0].clientY-panY0;
+          if(Math.abs(dx)>TAP_MOVE||Math.abs(dy)>TAP_MOVE) tValid=false;
+          svgPanZoom.pan({x:panStartPan.x+dx, y:panStartPan.y+dy});
+        } else if(ev.touches.length===2 && pinching){
+          const a=[ev.touches[0].clientX,ev.touches[0].clientY];
+          const b=[ev.touches[1].clientX,ev.touches[1].clientY];
+          const d=dist2(a,b);
+          if(pinchDist0<1) return;
+          const newZoom=Math.max(0.5,Math.min(20,(svgPanZoom.getZoom())*(d/pinchDist0)));
+          // Zoom toward finger midpoint
+          const mid=midpoint(a,b);
+          const rect=svg.getBoundingClientRect();
+          const mx=mid[0]-rect.left;
+          const my=mid[1]-rect.top;
+          const oldZoom=svgPanZoom.getZoom();
+          const oldPan=svgPanZoom.getPan();
+          const svgX=(mx-oldPan.x)/oldZoom;
+          const svgY=(my-oldPan.y)/oldZoom;
+          svgPanZoom.zoom(newZoom);
+          svgPanZoom.pan({x:mx-svgX*newZoom, y:my-svgY*newZoom});
+          // Update reference for next frame
+          pinchDist0=d;
+        }
+      },{passive:false});
+
+      svg.addEventListener('touchend', ev=>{
+        ev.preventDefault();
+        if(tValid && (Date.now()-t1t)<TAP_TIME){
+          tValid=false;
+          const touch=ev.changedTouches[0];
+          if(!touch) return;
+          const target=document.elementFromPoint(touch.clientX,touch.clientY);
+          if(!target) return;
+          let el=target, depth=0;
+          while(el && el!==svg && depth<10){
+            if(el.id && el.id.startsWith("Spot_")){
+              if(typeof el.onclick==="function"){
+                el.onclick({stopPropagation:()=>{},pageX:touch.clientX,pageY:touch.clientY});
+              }
+              break;
+            }
+            el=el.parentNode; depth++;
+          }
+        }
+        if(ev.touches.length<2) pinching=false;
+        if(ev.touches.length===0) panStartPan=null;
+      },{passive:false});
+
+    } else {
+      // Desktop: standard svg-pan-zoom
+      svgPanZoom = window.svgPanZoom(svg, {
+        zoomEnabled:true, controlIconsEnabled:false, fit:true, center:true,
+        minZoom:0.5, maxZoom:20, zoomScaleSensitivity:0.4
+      });
+    }
+
+    await refresh();
+    attachHandlers();
+  } catch(e){
+    container.innerHTML = `<div style="color:var(--status-busy);padding:40px;text-align:center">
+      <h2 style="color:var(--text-primary);margin-bottom:8px">Parking Map Not Found</h2>
+      <p>Place: <code style="background:var(--bg-surface);padding:4px 8px;border-radius:4px;color:var(--highlight)">static/maps/Parking_Basement.svg</code></p>
+    </div>`;
+  }
+}
+
+async function refresh(){
+  const s = await api("/api/parking/status"); if(!s) return;
+  spotStatuses = s;
+  colorize();
+  const sum = await api("/api/parking/summary");
+  if(sum){
+    document.getElementById("cFree").textContent = sum.free + " free";
+    document.getElementById("cOcc").textContent = sum.occupied + " occupied";
+    document.getElementById("cUnk").textContent = sum.unknown + " unknown";
+  }
+}
+
+function colorize(){
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+  Object.entries(spotStatuses).forEach(([sid,st]) => {
+    const el = svg.querySelector(`[id="${sid}"]`);
+    if(!el) return;
+    let fill,stroke;
+    if(st==="free"){ fill="#5cbe8e"; stroke="#a8d9c1"; }
+    else if(st==="occupied"){ fill="#e07a72"; stroke="#f0a8a2"; }
+    else { fill="#7a8892"; stroke="#a8afb5"; }
+    el.setAttribute("fill",fill);
+    el.setAttribute("fill-opacity","1");
+    el.setAttribute("stroke",stroke);
+    el.setAttribute("stroke-width","5");
+    el.setAttribute("pointer-events", "all");
+  });
+}
+
+function attachHandlers(){
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+  svg.querySelectorAll('[id^="Spot_"]').forEach(el => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      show(el.id, e.pageX, e.pageY);
+    };
+  });
+  document.addEventListener("click", e => {
+    if(!e.target.closest(".popup") && !e.target.closest('[id^="Spot_"]'))
+      document.getElementById("spotPopup").classList.remove("open");
+  });
+}
+
+function show(sid, x, y){
+  const p = document.getElementById("spotPopup");
+  const st = spotStatuses[sid] || "unknown";
+  p.innerHTML = `<h3>${sid.replace("_"," ")}</h3><div class="status ${st}">${st}</div>`;
+  p.style.left = Math.min(x, window.innerWidth - 240) + "px";
+  p.style.top = Math.min(y, window.innerHeight - 140) + "px";
+  p.classList.add("open");
+}
+
+// Zoom — slider mapped logarithmically to svg-pan-zoom's actual zoom level
+const ZOOM_MIN = 0.5, ZOOM_MAX = 20;
+function _zoomToSlider(z){
+  const lz = Math.log(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)));
+  return Math.round(((lz - Math.log(ZOOM_MIN)) / (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN))) * 100);
+}
+function _sliderToZoom(v){
+  const lz = Math.log(ZOOM_MIN) + (v/100) * (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN));
+  return Math.exp(lz);
+}
+function syncSlider(){
+  if(!svgPanZoom) return;
+  const sl = document.getElementById("zoomSlider");
+  if(sl) sl.value = _zoomToSlider(svgPanZoom.getZoom());
+}
+function zoomIn(){ if(svgPanZoom){ svgPanZoom.zoomIn(); syncSlider(); } }
+function zoomOut(){ if(svgPanZoom){ svgPanZoom.zoomOut(); syncSlider(); } }
+function zoomReset(){ if(svgPanZoom){ svgPanZoom.resetZoom(); svgPanZoom.fit(); svgPanZoom.center(); syncSlider(); } }
+// Slider drag → zoom (toward viewport center)
+(function(){
+  const sl = document.getElementById("zoomSlider");
+  if(!sl) return;
+  sl.addEventListener("input", () => {
+    if(!svgPanZoom) return;
+    const target = _sliderToZoom(parseFloat(sl.value));
+    const sizes = svgPanZoom.getSizes();
+    const oldZoom = svgPanZoom.getZoom();
+    const oldPan = svgPanZoom.getPan();
+    const cx = sizes.width/2, cy = sizes.height/2;
+    const svgX = (cx - oldPan.x) / oldZoom;
+    const svgY = (cy - oldPan.y) / oldZoom;
+    svgPanZoom.zoom(target);
+    svgPanZoom.pan({ x: cx - svgX * target, y: cy - svgY * target });
+  });
+})();
+// Sync slider periodically to catch wheel/pinch zoom
+setInterval(syncSlider, 250);
+
+loadMap();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

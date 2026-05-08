@@ -1,211 +1,166 @@
-# LGU Smart Campus
+# LGU Smart Campus 🎓
+**Intelligent Navigation & Smart Parking System for Lahore Garrison University**
 
-Complete **Intelligent Navigation & Parking System** for Lahore Garrison University.
+> Final Year Project — Live at **[lgusmartcampus.site](https://www.lgusmartcampus.site)**
 
-Theme: **Charcoal & Teal** (dark slate background with soft teal accents).
-
----
-
-## What's Inside
-
-### Navigation (Part 1)
-- 6-floor interactive map (Basement, Ground, 1st, 2nd, 3rd, 4th)
-- Rooms colored red/green based on live timetable
-- Labels shown as SVG text — scale with zoom, never fade
-- Amenity labels (Cafeteria, VC Office, etc.) — names only, no color fill
-- **Number-based room matching** — `Room_26_OB` in SVG matches `Room_26_NB` in timetable
-- 360° street-view mode with Pannellum
-- 3D Blender model viewer (`<model-viewer>` embed)
-- Room search with auto-zoom
-- Responsive — works on mobile
-
-### Parking (Part 2)
-- 42 parking spots on Figma SVG
-- 3 cameras (extensible to any number)
-- YOLOv8s multi-threaded detection
-- Primary / Backup camera logic (overlapping coverage)
-- Gray for unmonitored spots, green/red for live status
-- Virtual spots drawn in admin survive restarts (SQLite)
-
-### Admin Panel (password: `admin123`)
-- Timetable upload (drag-drop JSON)
-- Parking spot calibration (draw rectangles on live camera frames)
-- "Add New Camera" guide — tells you exactly what to edit
+A full-stack web platform built with Python (Flask) that provides real-time indoor navigation across 6 floors and AI-powered parking detection using YOLOv8. Designed and deployed end-to-end as a Final Year Project for Lahore Garrison University.
 
 ---
 
-## Setup
+## 🚀 Features
+
+### 🗺️ Smart Navigation
+- Interactive 6-floor campus map (Basement, Ground, 1st, 2nd, 3rd, 4th)
+- Rooms colored **live green/red** based on real timetable data
+- Room search with auto-zoom to location
+- **360° Street View** mode using Pannellum
+- **3D Campus Model** viewer (Blender GLB export via `<model-viewer>`)
+- SVG labels that scale with zoom — never pixelate
+- Fully responsive — works on mobile
+
+### 🚗 Smart Parking (AI-Powered)
+- 42 parking spots monitored across 3 cameras
+- **YOLOv8s** object detection running multi-threaded in real time
+- Live green/red spot status updated every 5 seconds
+- Primary/Backup camera logic for overlapping coverage zones
+- Admin-drawable virtual spots that survive server restarts (SQLite)
+
+### 🔧 Admin Panel
+- Timetable upload via drag-and-drop JSON
+- Live parking spot calibration (draw rectangles on camera frames)
+- Camera management — add RTSP streams or video files
+- Password-protected admin login
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python, Flask |
+| AI / Detection | YOLOv8s (Ultralytics) |
+| Database | SQLite |
+| Frontend | HTML, CSS, JavaScript |
+| Maps | SVG (custom-drawn per floor) |
+| 3D Viewer | `<model-viewer>` (Google) |
+| 360° View | Pannellum.js |
+| Deployment | Live at lgusmartcampus.site |
+
+---
+
+## 📦 Large Assets (Hosted on Google Drive)
+
+These files are too large for GitHub and are hosted separately:
+
+| Asset | Description | Link |
+|---|---|---|
+| `campus.glb` | 3D Blender model of LGU campus | [Download GLB](https://drive.google.com/file/d/1BoJEPwhPVleuELFOT1LEXxCVLG-Wr7CG/view?usp=sharing) |
+| `pano/` | 29 panoramic 360° photo nodes | [Download Pano Folder](https://drive.google.com/file/d/1qxSMh0SO8HeyhBy9UtaQ3K2yXEjvbiB1/view?usp=sharing) |
+
+After downloading, place them here:
+```
+static/3d/campus.glb
+static/pano/Photo_Node_1.jpg  ...Photo_Node_29.jpg
+```
+
+---
+
+## ⚙️ Setup & Run
 
 ```bash
-# Install everything (or just flask for Part 1 only)
+# 1. Clone the repo
+git clone https://github.com/gulfamasim/lgu-smart-campus
+cd lgu-smart-campus
+
+# 2. Install dependencies
 pip install -r requirements.txt
 
-# Run
+# 3. Run the server
 python app.py
 ```
 
-Open **http://localhost:5000**
+Open **http://localhost:5000** in your browser.
+
+> For parking detection only (no camera needed):
+> ```bash
+> python parking_engine.py --mock
+> ```
+> This randomly toggles spots every 5 seconds — good for demo purposes.
 
 ---
 
-## File Layout
+## 🗂️ Project Structure
 
 ```
-LGU_Smart_Campus/
-├── app.py                           # Flask server + admin auth + all APIs
-├── parking_engine.py                # Multi-cam YOLOv8 worker
-├── database.py  room_logic.py       # SQLite + timetable queries
-├── import_timetable.py              # JSON → DB loader
-├── setup.py                         # One-command setup
-├── requirements.txt                 # Dependencies + install commands
+lgu-smart-campus/
+├── app.py                  # Flask server, all APIs, admin auth
+├── parking_engine.py       # Multi-cam YOLOv8 detection worker
+├── database.py             # SQLite queries
+├── room_logic.py           # Timetable → room status logic
+├── import_timetable.py     # JSON → DB loader
+├── setup.py                # One-command setup script
+├── requirements.txt        # All dependencies
 ├── config/
-│   └── cameras.json                 # Camera sources + spot mappings
-├── static/
-│   ├── theme.css                    # Shared Charcoal & Teal theme
-│   ├── LandingPage.html             # Green/admin login page
-│   ├── index.html                   # Main navigation dashboard
-│   ├── parking.html                 # Parking dashboard
-│   ├── admin.html                   # Admin panel (3 tabs)
-│   ├── admin_login.html             # Password page
-│   ├── logo.png                     # LGU crest
-│   ├── maps/
-│   │   ├── Basement.svg
-│   │   ├── Ground_Floor.svg         ← installed
-│   │   ├── First_Floor.svg          ← installed
-│   │   ├── Second_Floor.svg         (add later)
-│   │   ├── Third_Floor.svg          (add later)
-│   │   ├── Fourth_Floor.svg         (add later)
-│   │   └── Parking_Basement.svg     ← installed
-│   ├── parking_feeds/               # Cam1.mp4, Cam2.mp4, Cam3.mp4
-│   ├── pano/                        # Photo_Node_*.jpg
-│   └── 3d/
-│       ├── README.txt               ← Blender export guide
-│       └── campus.glb               (add after Blender export)
-└── timetable.json                   # Source of truth for room schedules
+│   └── cameras.json        # Camera sources and spot mappings
+└── static/
+    ├── theme.css           # Shared Charcoal & Teal theme
+    ├── index.html          # Main navigation dashboard
+    ├── parking.html        # Parking dashboard
+    ├── admin.html          # Admin panel (3 tabs)
+    ├── LandingPage.html    # Entry point
+    ├── maps/               # SVG floor maps (one per floor)
+    ├── pano/               # 360° photo nodes (see Google Drive)
+    └── 3d/                 # 3D GLB model (see Google Drive)
 ```
 
 ---
 
-## Landing Page → Flow
+## 🌐 Pages & URLs
 
-```
-/
-│
-├── [Student & Faculty Login]   → /dashboard  (no password)
-│                                    │
-│                                    ├── 2D Map / 3D Model toggle
-│                                    ├── Search bar
-│                                    ├── 360° View mode
-│                                    ├── Layers (floor picker)
-│                                    ├── [Parking] button → /parking
-│                                    └── [Logout] → /
-│
-└── [Admin Login]               → password modal → /admin
-                                     ├── Timetable tab
-                                     ├── Parking Calibration tab
-                                     └── Add New Camera tab
-```
+| Page | URL | Access |
+|---|---|---|
+| Landing | `/` | Public |
+| Navigation Dashboard | `/dashboard` | Public |
+| Parking Dashboard | `/parking` | Public |
+| Admin Panel | `/admin` | Password: `admin123` |
 
 ---
 
-## Running Parking Detection
+## 📡 Key API Endpoints
 
-### Mock mode (no videos needed)
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/rooms?floor=ground` | GET | All rooms on a floor with live status |
+| `/api/room/<id>/schedule` | GET | Room's full day schedule |
+| `/api/parking/status` | GET | All 42 spots (occupied/free) |
+| `/api/parking/summary` | GET | Total free/occupied counts |
+| `/api/cameras` | GET | Camera config |
+| `/api/admin/upload_timetable` | POST | Upload new timetable JSON |
+| `/api/admin/virtual_spots` | POST | Save calibrated spot |
+| `/api/admin/camera_frame/<cam>` | GET | Live JPEG frame from camera |
+
+---
+
+## 🔧 Troubleshooting
+
+**YOLO error on startup**
 ```bash
-python parking_engine.py --mock
-```
-Randomly toggles calibrated spots every 5 sec — good for demo.
-
-### Real detection
-```bash
-python parking_engine.py
-```
-- Loads YOLOv8s once (~22 MB first-time download)
-- Spawns one thread per camera
-- Each video **starts at frame 0**, plays at natural FPS, loops on end
-- Every 5 seconds per camera: YOLO → overlap check → DB update
-- `/parking` page polls DB every 3 seconds → UI updates live
-
----
-
-## Adding a New Camera (Cam4, Cam5, ...)
-
-Edit `config/cameras.json`:
-
-```json
-"Cam4": {
-  "source": "static/parking_feeds/Cam4.mp4",
-  "type": "file",
-  "primary_spots": ["Spot_29", "Spot_30", "Spot_31"],
-  "backup_spots": []
-}
+pip install --upgrade ultralytics
 ```
 
-Drop `Cam4.mp4` into `static/parking_feeds/`. Restart `parking_engine.py`. Go to admin → Parking Calibration → Cam4 appears in the dropdown.
+**Parking spots all gray** — Make sure `parking_engine.py` is running and virtual spots have been drawn in the admin panel.
 
-For **RTSP live stream**, set `"type": "rtsp"` and `"source": "rtsp://..."`, then uncomment the RTSP block near line 120 of `parking_engine.py`.
+**Rooms not coloring** — Check browser console for SVG 404 errors. Filenames are case-sensitive.
 
----
-
-## 3D Model (Blender)
-
-Full guide: **`static/3d/README.txt`**
-
-Quick version:
-1. In Blender: `File → Export → glTF 2.0 (.glb)`
-2. Format: **GLB Binary**
-3. Transform: **+Y Up**
-4. Geometry: Apply Modifiers ✓, Materials: Export
-5. Leave **Draco compression OFF** (keeps full quality)
-6. Save as `static/3d/campus.glb`
-7. Refresh dashboard → click **3D Model** tab
+**Admin keeps redirecting to login** — Clear browser cookies, or check that Flask `secret_key` hasn't changed between restarts.
 
 ---
 
-## URLs
+## 👨‍💻 Author
 
-| Page        | URL                              |
-|-------------|----------------------------------|
-| Landing     | `/`                              |
-| Navigation  | `/dashboard`                     |
-| Parking     | `/parking`                       |
-| Admin       | `/admin` (password: `admin123`)  |
+**Muhammad Gulfam Asim**
+BS Computer Science — Lahore Garrison University (2022–Present)
 
-## Key APIs
-
-| Endpoint                              | Purpose                 |
-|---------------------------------------|-------------------------|
-| `GET /api/rooms?floor=basement`       | Floor rooms + status    |
-| `GET /api/room/<id>/schedule`         | Room's day schedule     |
-| `GET /api/parking/status`             | All 42 spots            |
-| `GET /api/parking/summary`            | Counts                  |
-| `GET /api/cameras`                    | Camera config           |
-| `POST /admin/login`                   | Password check          |
-| `GET /api/admin/virtual_spots?camera=Cam1` | List spots (auth)  |
-| `POST /api/admin/virtual_spots`       | Save spot (auth)        |
-| `DELETE /api/admin/virtual_spots/<id>` | Delete (auth)          |
-| `POST /api/admin/upload_timetable`    | Upload JSON (auth)      |
-| `GET /api/admin/camera_frame/<cam>`   | Live frame JPEG (auth)  |
-
----
-
-## Troubleshooting
-
-**YOLO error on startup** — `pip install --upgrade ultralytics` (needs 8.3+ for PyTorch 2.6)
-
-**Admin redirects to login** — browser cookies disabled, or Flask `secret_key` changed between restarts. Clear cookies.
-
-**Parking spots all gray** — Engine not running, or no virtual spots drawn yet.
-
-**OB rooms not coloring** — This is fixed in the new build. Frontend matches by room number, ignoring NB/OB suffix. If it still fails, check the exact spelling of IDs in your SVG.
-
-**Map renders blank** — Check the browser console for 404s on the SVG file. Filenames are case-sensitive.
-
----
-
-## Password Change
-
-Edit line 25 of `app.py`:
-```python
-ADMIN_PASSWORD = "your_new_password"
-```
+[![GitHub](https://img.shields.io/badge/GitHub-gulfamasim-181717?logo=github)](https://github.com/gulfamasim)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-gulfamasim402-0A66C2?logo=linkedin)](https://linkedin.com/in/gulfamasim402)
+[![Live Site](https://img.shields.io/badge/Live-lgusmartcampus.site-2BA8C4)](https://www.lgusmartcampus.site)

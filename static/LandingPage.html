@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LGU Smart Campus</title>
+<link rel="stylesheet" href="/static/theme.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Added global reset so the page perfectly fits without borders/scrolling */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden; /* Prevents panning outside the viewport */
+  touch-action: none; /* Disables all browser touch gestures like pinch-to-zoom */
+}
+
+body{
+  min-height: 100vh;
+  min-height: 100dvh; /* Dynamic viewport height fixes the mobile address bar issue */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(94,177,168,.08) 0%, transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(212,176,122,.05) 0%, transparent 40%),
+    var(--bg-primary);
+  position: relative;
+}
+
+/* Subtle floating circles */
+.bg-circle{
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(94,177,168,.08);
+  animation: drift 20s infinite ease-in-out;
+  pointer-events: none;
+}
+.bg-circle:nth-child(1){ width: 500px; height: 500px; top: -200px; left: -200px; }
+.bg-circle:nth-child(2){ width: 340px; height: 340px; bottom: -100px; right: -100px; animation-delay: 6s; }
+.bg-circle:nth-child(3){ width: 200px; height: 200px; top: 40%; right: 10%; animation-delay: 3s; border-color: rgba(212,176,122,.1); }
+
+@keyframes drift{
+  0%,100% { transform: translate(0,0); }
+  50%     { transform: translate(30px,40px); }
+}
+
+.landing-card{
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 56px 48px;
+  width: 100%;
+  max-width: 440px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  z-index: 10;
+}
+
+.logo-wrap{
+  width: 110px;
+  height: 110px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.logo-wrap img{
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.landing-card h1{
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.subtitle{
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin-bottom: 36px;
+}
+
+.subtitle strong{
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.btn-stack{
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lgu-btn{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 24px;
+  border: none;
+  border-radius: var(--r-md);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .22s ease;
+  text-decoration: none;
+}
+
+.lgu-btn.primary{
+  background: var(--accent);
+  color: var(--bg-sunken);
+}
+.lgu-btn.primary:hover{
+  background: var(--accent-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(94,177,168,.3);
+}
+
+.lgu-btn.secondary{
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+}
+.lgu-btn.secondary:hover{
+  background: var(--bg-elevated);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.lgu-btn svg{ width: 18px; height: 18px; }
+
+.footer{
+  margin-top: 36px;
+  font-size: 15px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.footer span{ color: var(--accent-muted); }
+.footer .credit{ margin-top: 10px; }
+.footer .credit a{ color: var(--accent); text-decoration: none; }
+.footer .credit a:hover{ text-decoration: underline; }
+
+/* Modal */
+.modal-overlay{
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.7);
+  backdrop-filter: blur(6px);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.open{ display: flex; }
+
+.modal{
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 36px;
+  border-radius: var(--r-lg);
+  width: 100%;
+  max-width: 380px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+.modal h2{
+  color: var(--text-primary);
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+.modal p{
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.modal input{
+  width: 100%;
+  padding: 12px 16px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+  margin-bottom: 10px;
+  font-family: inherit;
+  transition: border .2s;
+}
+.modal input:focus{ border-color: var(--accent); }
+.modal-err{
+  color: var(--status-busy);
+  font-size: 12px;
+  min-height: 18px;
+  margin-bottom: 14px;
+}
+.modal-btns{ display: flex; gap: 10px; }
+.modal-btns button{
+  flex: 1;
+  padding: 11px;
+  border: none;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  transition: all .2s;
+  font-family: inherit;
+}
+.modal-btns .cancel{
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+.modal-btns .cancel:hover{ background: var(--bg-sunken); }
+.modal-btns .submit{
+  background: var(--accent);
+  color: var(--bg-sunken);
+}
+.modal-btns .submit:hover{ background: var(--accent-hover); }
+
+/* Mobile */
+@media (max-width: 500px){
+  .landing-card{ padding: 40px 24px; max-width: 100%; }
+  .landing-card h1{ font-size: 22px; }
+  .subtitle{ font-size: 13px; margin-bottom: 28px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-circle"></div>
+<div class="bg-circle"></div>
+<div class="bg-circle"></div>
+
+<div class="landing-card">
+  <div class="logo-wrap"><img src="/static/logo.png" alt="LGU Logo"></div>
+  <h1>LGU SMART CAMPUS</h1>
+  <div class="subtitle">
+    <strong>Lahore Garrison University</strong><br>
+    Intelligent Navigation &amp; Parking System
+  </div>
+
+  <div class="btn-stack">
+    <a class="lgu-btn primary" href="/dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Student &amp; Faculty Login
+    </a>
+    <button class="lgu-btn secondary" onclick="openAdmin()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+      Admin Login
+    </button>
+  </div>
+
+  <div class="footer">
+    © 2026 Lahore Garrison University<br>
+    <span>Smart Campus System</span>
+    <div class="credit">
+      Developed by
+      <a href="https://www.linkedin.com/in/gulfamasim402/" target="_blank" rel="noopener">M. Gulfam Asim</a>
+      &amp;
+      <a href="https://www.linkedin.com/in/mohsin-naseer-66a092408/" target="_blank" rel="noopener">Mohsin Naseer</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="adminModal">
+  <div class="modal">
+    <h2>Admin Access</h2>
+    <p>Enter administrator password to continue</p>
+    <input type="password" id="adminPw" placeholder="Password" autocomplete="off"
+           onkeydown="if(event.key==='Enter')submitAdmin()">
+    <div class="modal-err" id="adminErr"></div>
+    <div class="modal-btns">
+      <button class="cancel" onclick="closeAdmin()">Cancel</button>
+      <button class="submit" onclick="submitAdmin()">Login</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openAdmin(){
+  document.getElementById("adminModal").classList.add("open");
+  setTimeout(()=>document.getElementById("adminPw").focus(), 100);
+}
+function closeAdmin(){
+  document.getElementById("adminModal").classList.remove("open");
+  document.getElementById("adminPw").value = "";
+  document.getElementById("adminErr").textContent = "";
+}
+async function submitAdmin(){
+  const pw = document.getElementById("adminPw").value;
+  const err = document.getElementById("adminErr");
+  err.textContent = "";
+  if(!pw){ err.textContent = "Please enter a password"; return; }
+  try {
+    const r = await fetch("/admin/login", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({password: pw})
+    });
+    const d = await r.json();
+    if(d.ok) location.href = "/admin";
+    else err.textContent = d.error || "Invalid password";
+  } catch(e){ err.textContent = "Connection error"; }
+}
+</script>
+</body>
+</html>

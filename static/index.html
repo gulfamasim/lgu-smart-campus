@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LGU Smart Campus — Navigation</title>
+<link rel="stylesheet" href="/static/theme.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+<style>
+/* ── Global Desktop Scrolling Fix ── */
+/* Added overflow-x: hidden to prevent horizontal scrolling when the panel is shifted off screen */
+html, body { overflow-x: hidden; margin: 0; padding: 0; }
+
+/* ── Global mobile containment ── */
+html { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: inherit; }
+@media (max-width: 768px) {
+  html, body { width: 100%; max-width: 100vw; overflow: hidden; height: 100%; }
+}
+
+.main{position:relative;height:calc(100vh - 54px);overflow:hidden}
+@media (max-width:768px){ .main{height:calc(100dvh - 54px)} }
+
+/* SVG map container */
+#svgContainer{width:100%;height:100%;background:var(--bg-sunken);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#svgContainer svg{width:100%!important;height:100%!important;max-width:100%;max-height:100%}
+#svgContainer svg [data-room-status]{cursor:pointer;transition:fill .3s,stroke .3s;pointer-events:all}
+#svgContainer svg [data-room-status]:hover{filter:brightness(1.3)}
+#svgContainer svg [data-amenity]{cursor:pointer;pointer-events:all}
+#svgContainer svg [data-amenity]:hover{stroke:var(--accent)!important;stroke-width:8!important;stroke-opacity:.7!important}
+#svgContainer svg [id^="Photo_Node"]{cursor:pointer;transition:fill .2s,stroke-width .2s;pointer-events:all}
+#svgContainer svg [id^="Photo_Node"]:hover{stroke:#fff!important;stroke-width:8!important}
+
+/* Top view toggle (2D / 3D) */
+.view-toggle{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:800;display:flex;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:4px;box-shadow:var(--shadow-sm)}
+.vt-btn{padding:7px 16px;border-radius:var(--r-sm);border:none;background:transparent;color:var(--text-secondary);font-family:var(--font-display);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap}
+.vt-btn:hover:not(.active){color:var(--text-primary)}
+.vt-btn.active{background:var(--accent);color:var(--bg-sunken)}
+
+/* Layers button — sits inline with search bar at top-left */
+.layers-btn{position:absolute;left:306px;top:14px;z-index:800}
+.layers-toggle{width:44px;height:44px;border-radius:var(--r-md);background:var(--bg-surface);border:1px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;box-shadow:var(--shadow-sm)}
+.layers-toggle:hover{border-color:var(--accent);background:var(--bg-elevated)}
+.layers-toggle svg{width:22px;height:22px;fill:var(--text-primary)}
+.layers-panel{position:absolute;left:0;top:52px;width:240px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);display:none;overflow:hidden;box-shadow:var(--shadow-lg)}
+.layers-panel.open{display:block}
+.lp-section{padding:12px 14px;border-bottom:1px solid var(--border)}
+.lp-section:last-child{border-bottom:none}
+.lp-title{font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;font-weight:600}
+.lp-row{padding:9px 12px;border-radius:var(--r-sm);cursor:pointer;font-size:12px;font-weight:500;transition:all .15s;display:flex;align-items:center;gap:8px}
+.lp-row:hover{background:var(--bg-elevated)}
+.lp-row.active{background:var(--accent-bg);color:var(--accent)}
+.lp-row .dot{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex-shrink:0}
+.lp-row.active .dot{background:var(--accent)}
+
+/* 360 toggle button — top-right */
+.pano-toggle{position:absolute;right:14px;top:14px;z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s;font-family:var(--font-display);font-size:12px;font-weight:600;height:44px;box-shadow:var(--shadow-sm)}
+.pano-toggle:hover{border-color:var(--accent);background:var(--bg-elevated)}
+.pano-toggle.active{border-color:var(--highlight);background:var(--highlight);color:var(--bg-sunken)}
+.pano-toggle svg{width:16px;height:16px;fill:currentColor}
+
+/* Search */
+.map-search{position:absolute;left:14px;top:14px;z-index:800;width:280px}
+.map-search input{width:100%;padding:10px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--bg-surface);color:var(--text-primary);font-family:var(--font-display);font-size:13px;outline:none;box-shadow:var(--shadow-sm)}
+.map-search input::placeholder{color:var(--text-muted)}
+.map-search input:focus{border-color:var(--accent)}
+.search-mode{display:flex;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:3px;margin-bottom:6px;box-shadow:var(--shadow-sm)}
+.sm-btn{flex:1;padding:6px 10px;border:none;background:transparent;color:var(--text-secondary);font-family:var(--font-display);font-size:11px;font-weight:600;cursor:pointer;border-radius:6px;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px}
+.sm-btn:hover:not(.active){color:var(--text-primary)}
+.sm-btn.active{background:var(--accent);color:var(--bg-sunken)}
+.sm-btn svg{width:13px;height:13px}
+.map-search .results{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);margin-top:4px;max-height:340px;overflow-y:auto;display:none;box-shadow:var(--shadow-md)}
+.map-search .results.open{display:block}
+/* Teacher result item — bigger so all info fits */
+.tr-item{padding:10px 14px;font-size:12px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .15s}
+.tr-item:last-child{border-bottom:none}
+.tr-item:hover{background:var(--bg-elevated)}
+.tr-item .tr-name{font-weight:600;color:var(--text-primary);margin-bottom:3px}
+.tr-item .tr-meta{font-size:10.5px;color:var(--text-secondary);line-height:1.4}
+.tr-item .tr-meta strong{color:var(--accent);font-weight:600}
+.tr-item .tr-time{font-family:var(--font-mono);font-size:10px;color:var(--highlight);margin-top:3px}
+.sr-item{padding:10px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.sr-item:last-child{border-bottom:none}
+.sr-item:hover{background:var(--bg-elevated)}
+.sr-item .rd{width:8px;height:8px;border-radius:50%}
+.sr-item .rd.free{background:var(--status-free)} .sr-item .rd.occupied{background:var(--status-busy)}
+.sr-item .rn{flex:1}
+.sr-item .rt{font-size:10px;color:var(--text-muted)}
+
+/* Floor badge (bottom-right) */
+.floor-badge{position:absolute;right:14px;bottom:14px;z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 16px;font-family:var(--font-mono);font-size:13px;box-shadow:var(--shadow-sm)}
+.floor-badge .fb-label{font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px}
+.floor-badge .fb-val{font-size:14px;font-weight:700;color:var(--highlight);margin-top:2px}
+
+/* Zoom controls — slider style */
+.zoom-ctrl{position:absolute;left:14px;bottom:14px;z-index:800;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px;box-shadow:var(--shadow-sm);width:40px}
+.zoom-icon{width:32px;height:15px;border:none;background:transparent;color:var(--text-primary);font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .15s,background .15s;font-family:var(--font-display);border-radius:4px;padding:0;line-height:1}
+.zoom-icon:hover{background:var(--bg-elevated);color:var(--accent)}
+.zoom-icon.zoom-reset{font-size:14px;border-top:1px solid var(--border);border-radius:0;width:100%;padding:4px 0;margin-top:4px;height:auto}
+.zoom-icon.zoom-reset:hover{background:var(--bg-elevated)}
+/* Vertical slider track */
+.zoom-slider-wrap{position:relative;height: 80px;width:32px;display:flex;align-items:center;justify-content:center}
+.zoom-slider{-webkit-appearance:none;appearance:none;background:transparent;width:90px;height:32px;transform:rotate(-90deg);transform-origin:center;margin:0;padding:0;cursor:pointer}
+.zoom-slider:focus{outline:none}
+.zoom-slider::-webkit-slider-runnable-track{height:4px;background:var(--border);border-radius:2px}
+.zoom-slider::-moz-range-track{height:4px;background:var(--border);border-radius:2px;border:none}
+.zoom-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg-surface);margin-top:-5px;cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .12s}
+.zoom-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg-surface);cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .12s}
+.zoom-slider:hover::-webkit-slider-thumb{transform:scale(1.18)}
+.zoom-slider:hover::-moz-range-thumb{transform:scale(1.18)}
+.zoom-slider:active::-webkit-slider-thumb{cursor:grabbing}
+.zoom-slider:active::-moz-range-thumb{cursor:grabbing}
+
+/* 3D View */
+.view-3d{display:none;width:100%;height:100%;position:absolute;inset:0;z-index:600;background:var(--bg-primary)}
+.view-3d.active{display:flex;align-items:center;justify-content:center}
+.view-3d model-viewer{width:100%;height:100%;--poster-color:transparent;background:var(--bg-primary)}
+.view-3d .placeholder{text-align:center;color:var(--text-secondary);padding:40px;max-width:520px}
+.view-3d .placeholder h2{font-size:24px;font-weight:700;color:var(--text-primary);margin-bottom:12px}
+.view-3d .placeholder p{font-size:13px;line-height:1.7;margin:6px 0}
+.view-3d .placeholder code{display:inline-block;font-family:var(--font-mono);font-size:11px;background:var(--bg-surface);padding:5px 10px;border-radius:5px;color:var(--highlight);border:1px solid var(--border)}
+
+/* ── Custom Strip Panorama Viewer ── */
+.pano-overlay{position:fixed;inset:0;z-index:99999;background:#000;display:none;flex-direction:column;}
+.pano-overlay.active{display:flex;}
+.pano-header{position:relative;z-index:100000;display:flex;align-items:center;padding:10px 14px;background:rgba(0,0,0,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);flex-shrink:0;gap:10px;min-height:54px;border-bottom:1px solid rgba(255,255,255,.1);}
+.pano-title{font-family:var(--font-display);font-size:14px;font-weight:600;color:#fff;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pano-close-top{background:rgba(255,255,255,0.1);border:none;color:#fff;font-size:18px;cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:all .2s;}
+.pano-close-top:hover{background:var(--status-busy);color:#fff;}
+.pano-viewport{flex:1;overflow:hidden;position:relative;cursor:grab;user-select:none;-webkit-user-select:none;min-height:0;}
+.pano-viewport.dragging{cursor:grabbing;}
+
+/* The magic for infinite scroll */
+.pano-img{position:absolute;inset:0;width:100%;height:100%;background-repeat:repeat-x;background-size:auto 100%;background-position:0px center;opacity:0;transition:opacity .3s ease;will-change:background-position;}
+
+.pano-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-family:sans-serif;background:#000;z-index:3;}
+.pano-hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:rgba(255,255,255,.8);padding:6px 14px;border-radius:20px;font-size:12px;pointer-events:none;transition:opacity .8s;z-index:5;white-space:nowrap;}
+.pano-hint.hide{opacity:0;}
+
+.pano-footer{flex-shrink:0;background:rgba(0,0,0,.92);border-top:1px solid rgba(255,255,255,.15);z-index:100000;display:flex;align-items:center;}
+.pano-nodes{padding:12px;display:flex;gap:6px;overflow-x:auto;width:100%;}
+.pn-btn{padding:8px 14px;border-radius:var(--r-md);border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#fff;cursor:pointer;font-family:var(--font-display);font-size:12px;font-weight:600;transition:all .15s;white-space:nowrap;touch-action:manipulation;}
+.pn-btn:hover{background:rgba(255,255,255,.15);}
+.pn-btn.active{background:var(--accent);border-color:var(--accent);color:var(--bg-primary);}
+
+@media (max-width:768px){
+  .pano-header{padding:8px 12px;min-height:48px;}
+  .pano-title{font-size:13px;}
+  .pano-close-top{width:34px;height:34px;font-size:16px;}
+  .pn-btn{padding:6px 12px;font-size:11px;}
+}
+
+/* Schedule panel */
+.dp{position:absolute;right:0;top:0;bottom:0;width:380px;max-width:90vw;background:var(--bg-surface);border-left:1px solid var(--border);z-index:1100;transform:translateX(100%);transition:transform .3s;display:flex;flex-direction:column;box-shadow:var(--shadow-lg)}
+.dp.open{transform:translateX(0)}
+.dp-h{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:10px;background:var(--bg-elevated);flex-shrink:0;position:sticky;top:0;z-index:2}
+.dp-h-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.dp-h h2{font-size:18px;font-weight:700;color:var(--text-primary);line-height:1.25;word-break:break-word;margin:0}
+.dp-h .status-tag{font-size:10px;padding:3px 10px;border-radius:var(--r-sm);font-weight:600;text-transform:uppercase;display:inline-block;align-self:flex-start;margin:0}
+.dp-h .status-tag.free{background:var(--status-free-bg);color:var(--status-free)}
+.dp-h .status-tag.occupied{background:var(--status-busy-bg);color:var(--status-busy)}
+.dp-h .status-tag.unknown{background:var(--status-gray-bg);color:var(--text-muted)}
+.dp-close{width:34px;height:34px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg-surface);color:var(--text-secondary);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;font-weight:300;line-height:1}
+.dp-close:hover{color:var(--status-busy);border-color:var(--status-busy);background:var(--status-busy-bg)}
+.dp-now{background:var(--bg-elevated);padding:14px 18px;border-bottom:1px solid var(--border)}
+.dp-now .label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.dp-now h3{font-size:15px;font-weight:600;margin-bottom:4px}
+.dp-now p{font-size:12px;color:var(--text-secondary);margin:2px 0}
+.dp-b{flex:1;overflow-y:auto;padding:14px 18px}
+.dp-b h4.title{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;font-weight:600}
+.ss{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.ss-t{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);min-width:90px;flex-shrink:0;padding-top:2px}
+.ss-i{flex:1;min-width:0}
+.ss-i h4{font-size:13px;font-weight:600;margin-bottom:2px}
+.ss-i p{font-size:11px;color:var(--text-secondary)}
+.ss-now{background:var(--status-free-bg);border-radius:5px;padding:2px 6px;margin-left:auto;font-size:8px;color:var(--status-free);font-weight:600;text-transform:uppercase;flex-shrink:0;align-self:flex-start}
+
+.loading,.empty{text-align:center;padding:40px 20px;color:var(--text-secondary);font-size:13px}
+
+/* Mobile adjustments */
+@media (max-width: 768px){
+  /* Fix 5: page sizing — no double-height, fits screen */
+  html, body { width:100%; height:100%; overflow:hidden; }
+  .main{height:calc(100dvh - 54px); touch-action:none; overflow:hidden;}
+
+  /* Fix 3: map stays fixed in page, not floating — controlled pan/zoom only via svgPanZoom */
+  #svgContainer{touch-action:none; position:absolute; inset:0; overflow:hidden;}
+  #svgContainer svg{touch-action:none;}
+
+  /* UI element repositioning */
+  .view-toggle{top:auto;bottom:78px;transform:translateX(-50%);left:50%}
+  .map-search{width:calc(100vw - 28px - 58px);max-width:240px;top:10px;left:10px}
+  .layers-btn{left:auto;right:10px;top:10px}
+  .layers-panel{left:auto;right:0;width:200px}
+  .pano-toggle{top:62px;right:10px;padding:8px 10px;font-size:11px;height:38px}
+  .pano-toggle span{display:none}
+
+  /* Fix 4: schedule panel closed by default (handled in JS) */
+  /* On mobile, panel starts below the 2-row header (78px) so the × button isn't hidden */
+  .dp{width:100%;max-width:100%;position:fixed;top:78px;bottom:0;height:calc(100dvh - 78px);z-index:1100;}
+
+  .floor-badge{padding:6px 10px;right:10px;bottom:30px}
+  .floor-badge .fb-val{font-size:11px}
+  .zoom-ctrl{left:10px;bottom:25px}
+  /* Hide slider on mobile (pinch-to-zoom is used instead). Comment out the next line to bring it back. */
+  .zoom-ctrl{display:none !important}
+
+  /* Panorama: full screen on mobile — CSS already handles it above */
+
+  /* ── Mobile header: 2-row layout ── */
+  .lgu-topbar{
+    flex-wrap:wrap;
+    height:auto!important;
+    min-height:54px;
+    padding:6px 8px 4px;
+    gap:0;
+    row-gap:4px;
+    align-items:center;
+    position:relative;z-index:9999;
+  }
+  /* Row 1: logo + brand + spacer to push clock to right */
+  .lgu-logo{order:0;flex-shrink:0;}
+  .lgu-brand{order:1;flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lgu-spacer{order:2;flex:1;}
+  .lgu-live{display:none!important;}
+  .lgu-clock{order:3;font-size:11px;white-space:nowrap;}
+  /* Row 2: chips + parking + logout — full width */
+  .lgu-chip{order:10;font-size:10px;padding:3px 8px;white-space:nowrap;flex-shrink:0;}
+  .lgu-nav-btn{order:11;font-size:10px;padding:4px 8px;white-space:nowrap;flex-shrink:0;margin-left:8px;}
+  .lgu-logout{order:12;font-size:10px;padding:4px 8px;margin-left:auto;flex-shrink:0;}
+  /* Force row break after clock */
+  .lgu-clock::after{content:"";display:block;width:100vw;}
+  /* Adjust main area to account for taller header */
+  .main{height:calc(100dvh - 78px)!important;}
+}
+</style>
+</head>
+<body>
+
+<div class="lgu-topbar">
+  <div class="lgu-logo"><img src="/static/logo.png" alt="LGU"></div>
+  <div class="lgu-brand">LGU Smart Campus <span class="mode-tag">Navigation</span></div>
+  <div class="lgu-chip free" id="cFree">– free</div>
+  <div class="lgu-chip busy" id="cOcc">– busy</div>
+  <a href="/parking" class="lgu-nav-btn" style="color:var(--highlight);border-color:rgba(212,176,122,.3)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>
+    Parking
+  </a>
+  <div class="lgu-spacer"></div>
+  <div class="lgu-live hide-mobile"><div class="dot"></div>LIVE</div>
+  <div class="lgu-clock" id="clock"></div>
+  <button class="lgu-logout" onclick="logout()">Logout</button>
+</div>
+
+<div class="main">
+  <div class="view-toggle">
+    <button class="vt-btn active" id="btn2D" onclick="setView('2d')">2D Map</button>
+    <button class="vt-btn" id="btn3D" onclick="setView('3d')">3D Model</button>
+  </div>
+
+  <div class="map-search" id="mapSearch">
+    <div class="search-mode">
+      <button class="sm-btn active" id="smRoom" onclick="setSearchMode('room')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Room
+      </button>
+      <button class="sm-btn" id="smTeacher" onclick="setSearchMode('teacher')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Teacher (live)
+      </button>
+    </div>
+    <input type="text" id="searchInput" placeholder="Search for a room..." oninput="onSearch(this.value)" autocomplete="off">
+    <div class="results" id="searchResults"></div>
+  </div>
+
+  <div class="pano-toggle" id="panoToggle" onclick="togglePanoMode()">
+    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+    <span>360° View</span>
+  </div>
+
+  <div class="layers-btn">
+    <div class="layers-toggle" onclick="toggleLayers()" title="Layers">
+      <svg viewBox="0 0 24 24"><path d="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></svg>
+    </div>
+    <div class="layers-panel" id="layersPanel">
+      <div class="lp-section">
+        <div class="lp-title">Floor</div>
+        <div id="floorList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="floor-badge">
+    <div class="fb-label">Current floor</div>
+    <div class="fb-val" id="floorName">BASEMENT</div>
+  </div>
+
+  <div class="zoom-ctrl">
+    <button class="zoom-icon" onclick="zoomIn()" aria-label="Zoom in">+</button>
+    <div class="zoom-slider-wrap">
+      <input type="range" class="zoom-slider" id="zoomSlider" min="0" max="100" value="50" aria-label="Zoom level">
+    </div>
+    <button class="zoom-icon" onclick="zoomOut()" aria-label="Zoom out">−</button>
+    <button class="zoom-icon zoom-reset" onclick="zoomReset()" aria-label="Reset zoom">⟲</button>
+  </div>
+
+  <div id="svgContainer"></div>
+
+  <div class="view-3d" id="view3d">
+    <model-viewer id="modelViewer"
+                  src="/static/3d/campus.glb"
+                  camera-controls
+                  auto-rotate
+                  shadow-intensity="1"
+                  exposure="0.9"
+                  environment-image="neutral"
+                  interaction-prompt="auto"
+                  style="display:none">
+    </model-viewer>
+    <div class="placeholder" id="model3dPlaceholder">
+      <h2>3D Campus Model</h2>
+      <p>Export your Blender scene as GLB and save it here:</p>
+      <code>/static/3d/campus.glb</code>
+      <p style="margin-top:18px;font-size:12px;color:var(--text-muted)">
+        In Blender: <strong style="color:var(--accent)">File → Export → glTF 2.0 (.glb)</strong><br>
+        Enable: Include → Selected Objects / All<br>
+        Transform → +Y Up, Geometry → Apply Modifiers, Materials → Export</p>
+      <p style="margin-top:12px">Once the file is in place, refresh this page.</p>
+    </div>
+  </div>
+</div>
+
+<div class="pano-overlay" id="panoOverlay">
+  <div class="pano-header">
+    <div class="pano-title" id="panoTitle">Photo Node</div>
+    <button class="pano-close-top" onclick="closePano()" title="Close 360 View">✕</button>
+  </div>
+  <div class="pano-viewport" id="panoViewport">
+    <div class="pano-loading" id="panoLoading">⏳ Loading panorama…</div>
+    <div class="pano-img" id="panoImg"></div>
+    <div class="pano-hint" id="panoHint">← Drag to pan →</div>
+  </div>
+  <div class="pano-footer">
+    <div class="pano-nodes" id="panoNodeList"></div>
+  </div>
+</div>
+
+<div class="dp" id="schedulePanel">
+  <div class="dp-h">
+    <div class="dp-h-info">
+      <h2 id="dpTitle">Room</h2>
+      <span class="status-tag" id="dpStatus">–</span>
+    </div>
+    <button class="dp-close" onclick="closeSchedule()" title="Close">×</button>
+  </div>
+  <div id="dpNow"></div>
+  <div class="dp-b" id="dpBody"></div>
+</div>
+
+<script>
+const API = location.origin;
+const FLOORS = {
+  // initialZoom: extra zoom-in applied after fit. 1.0 = no change. Tune per-floor if a map looks too small.
+  basement:  { name: "Basement",     svg: "/static/maps/Basement.svg",     initialZoom: 1.5 },
+  ground:    { name: "Ground Floor", svg: "/static/maps/Ground_Floor.svg", initialZoom: 1.3 },
+  first:     { name: "First Floor",  svg: "/static/maps/First_Floor.svg",  initialZoom: 1.0 },
+  second:    { name: "Second Floor", svg: "/static/maps/Second_Floor.svg", initialZoom: 1.3 },
+  third:     { name: "Third Floor",  svg: "/static/maps/Third_Floor.svg",  initialZoom: 1.5 },
+  fourth:    { name: "Fourth Floor", svg: "/static/maps/Fourth_Floor.svg", initialZoom: 1.5 },
+};
+
+let currentFloor = "basement";
+let currentView = "2d";
+let panoMode = false;
+let rooms = [];                 // current floor's rooms from API
+let allRoomsCache = [];         // full DB cache for search
+let panoramas = [];
+let svgPanZoom = null;
+
+function tick(){
+  document.getElementById("clock").textContent =
+    new Date().toLocaleTimeString("en-PK",{hour:"2-digit",minute:"2-digit",hour12:true});
+}
+setInterval(tick,1000); tick();
+
+async function api(u){ try { return await (await fetch(u)).json(); } catch(e){ return null; } }
+async function loadRooms(floor){ const d = await api("/api/rooms?floor="+floor); if(d) rooms = d; return rooms; }
+async function loadAllRooms(){ const d = await api("/api/rooms"); if(d) allRoomsCache = d; }
+async function loadStats(){
+  const d = await api("/api/stats"); if(!d) return;
+  document.getElementById("cFree").textContent = d.free_rooms + " free";
+  document.getElementById("cOcc").textContent = d.occupied_rooms + " busy";
+}
+async function loadPanoramas(){ const d = await api("/api/panoramas"); if(d) panoramas = d; return panoramas; }
+
+// ═══════════════════════════════════════════════════
+//  ROOM ID MATCHING — EXACT MATCH ONLY
+//
+//  The timetable and SVGs both use the full ID (Room_24_NB, Lab_24_OB,
+//  Seminar_1, S-01_NB, etc.), so we match on the exact string.
+//
+//  Special case — Seminar_N (SVG) maps to S-0N_NB (timetable):
+//      Seminar_1 ↔ S-01_NB
+//      Seminar_2 ↔ S-02_NB
+// ═══════════════════════════════════════════════════
+function resolveRoomId(svgId){
+  if(!svgId) return null;
+  // Seminar → S-0N_NB
+  const m = svgId.match(/^Seminar_(\d+)/i);
+  if(m) return `S-${String(parseInt(m[1], 10)).padStart(2, "0")}_NB`;
+  return svgId;
+}
+
+function findRoomByExactId(svgId){
+  const target = resolveRoomId(svgId);
+  if(!target) return null;
+  const pool = allRoomsCache.length ? allRoomsCache : rooms;
+  return pool.find(r => r.room_id === target);
+}
+
+// ═══════════════════════════════════════════════════
+//  LOAD SVG MAP
+// ═══════════════════════════════════════════════════
+async function loadFloorMap(floorKey){
+  currentFloor = floorKey;
+  document.getElementById("floorName").textContent = FLOORS[floorKey].name.toUpperCase();
+
+  // Always close any open panels when switching floors / loading map
+  closeSchedule();
+  document.getElementById("layersPanel").classList.remove("open");
+
+  const container = document.getElementById("svgContainer");
+  container.innerHTML = '<div class="loading">Loading map...</div>';
+
+  try {
+    const resp = await fetch(FLOORS[floorKey].svg);
+    if(!resp.ok) throw new Error("not found");
+    container.innerHTML = await resp.text();
+    const svg = container.querySelector("svg");
+    if(!svg){ container.innerHTML = '<div class="loading" style="color:var(--status-busy)">Invalid SVG</div>'; return; }
+
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+
+    await loadRooms(floorKey);
+    await loadStats();
+
+    // Fit viewBox to content
+    if(svgPanZoom){ svgPanZoom.destroy(); svgPanZoom = null; }
+    let contentBox = null;
+    try {
+      // Include ALL named elements (rooms, labs, amenities) for fit calculation
+      const namedEls = Array.from(svg.querySelectorAll('[id]')).filter(el => {
+        const id = el.id;
+        return id && id !== "" && !["Group","clip0_0_1","clip0_6_24","clip0_6_25","path-132-inside-1_6_24"].includes(id) && !id.startsWith("Vector");
+      });
+      if(namedEls.length){
+        let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+        namedEls.forEach(el => {
+          try {
+            const b = el.getBBox();
+            if(b.width===0||b.height===0) return;
+            minX=Math.min(minX,b.x); minY=Math.min(minY,b.y);
+            maxX=Math.max(maxX,b.x+b.width); maxY=Math.max(maxY,b.y+b.height);
+          } catch(e){}
+        });
+        if(isFinite(minX)){
+          const padX=(maxX-minX)*0.08, padY=(maxY-minY)*0.15;
+          contentBox={x:minX-padX,y:minY-padY,w:(maxX-minX)+padX*2,h:(maxY-minY)+padY*2};
+        }
+      }
+    } catch(e){}
+
+    if(contentBox){
+      svg.setAttribute("viewBox", `${contentBox.x} ${contentBox.y} ${contentBox.w} ${contentBox.h}`);
+    }
+
+    const isMobile = window.innerWidth <= 768;
+
+    if(isMobile){
+      // ─── MOBILE: bypass svg-pan-zoom's built-in touch (causes flashing & floating)
+      // Instead, init with touch disabled then implement clean native touch handling.
+      svgPanZoom = window.svgPanZoom(svg, {
+        zoomEnabled: true, controlIconsEnabled: false,
+        fit: true, center: true, minZoom: 0.5, maxZoom: 25,
+        zoomScaleSensitivity: 0.4, contain: false,
+        dblClickZoomEnabled: false,
+        mouseWheelZoomEnabled: false,
+        // Disable built-in touch so we handle it ourselves without flickering
+        preventMouseEventsDefault: true,
+        eventsListenerElement: document.createElement('div'), // dummy — disables internal touch
+      });
+
+      // Apply per-floor initial zoom so all floors look equally zoomed-in
+      const _iz_m = FLOORS[floorKey].initialZoom;
+      if(_iz_m && _iz_m !== 1){ svgPanZoom.zoomBy(_iz_m); svgPanZoom.center(); }
+
+      const TAP_MOVE = 10, TAP_TIME = 300;
+      
+      // Add wasPinching to track when a zoom just finished
+      let t1x=0,t1y=0,t1t=0,tValid=false;
+      let pinchDist0=0, pinchZoom0=1, pinching=false, wasPinching=false;
+      let panX0=0,panY0=0,panStartPan=null;
+
+      function dist2(a,b){ return Math.hypot(a[0]-b[0], a[1]-b[1]); }
+      function midpoint(a,b){ return [(a[0]+b[0])/2,(a[1]+b[1])/2]; }
+
+      const svgEl = svg; // closure ref
+
+      svgEl.addEventListener('touchstart', ev => {
+        ev.preventDefault(); 
+        if(ev.touches.length === 1){
+          t1x = ev.touches[0].clientX; t1y = ev.touches[0].clientY; t1t = Date.now();
+          tValid = true; pinching = false;
+          // ONLY allow starting a pan if we didn't just drop out of a 2-finger pinch
+          if(!wasPinching) {
+            const p = svgPanZoom.getPan();
+            panX0 = t1x; panY0 = t1y; panStartPan = p;
+          }
+        } else if(ev.touches.length === 2){
+          tValid = false; pinching = true; wasPinching = true;
+          const a=[ev.touches[0].clientX,ev.touches[0].clientY];
+          const b=[ev.touches[1].clientX,ev.touches[1].clientY];
+          pinchDist0 = dist2(a,b);
+          pinchZoom0 = svgPanZoom.getZoom();
+          const p = svgPanZoom.getPan();
+          panX0 = midpoint(a,b)[0]; panY0 = midpoint(a,b)[1]; panStartPan = p;
+        }
+      }, {passive:false});
+
+      svgEl.addEventListener('touchmove', ev => {
+        ev.preventDefault();
+        // Ignore single finger movement if we are recovering from a pinch
+        if(ev.touches.length === 1 && !pinching && !wasPinching && panStartPan){
+          const dx = ev.touches[0].clientX - panX0;
+          const dy = ev.touches[0].clientY - panY0;
+          if(Math.abs(dx)>TAP_MOVE || Math.abs(dy)>TAP_MOVE) tValid=false;
+          svgPanZoom.pan({x: panStartPan.x + dx, y: panStartPan.y + dy});
+        } else if(ev.touches.length === 2 && pinching){
+          const a=[ev.touches[0].clientX,ev.touches[0].clientY];
+          const b=[ev.touches[1].clientX,ev.touches[1].clientY];
+          const d = dist2(a,b);
+          if(pinchDist0 < 1) return;
+          const newZoom = Math.max(0.5, Math.min(25, (svgPanZoom.getZoom())*(d/pinchDist0)));
+
+          const mid = midpoint(a,b);
+          const rect = svgEl.getBoundingClientRect();
+          const mx = mid[0] - rect.left;
+          const my = mid[1] - rect.top;
+          const oldZoom = svgPanZoom.getZoom();
+          const oldPan = svgPanZoom.getPan();
+          const svgX = (mx - oldPan.x) / oldZoom;
+          const svgY = (my - oldPan.y) / oldZoom;
+          svgPanZoom.zoom(newZoom);
+          svgPanZoom.pan({
+            x: mx - svgX * newZoom,
+            y: my - svgY * newZoom,
+          });
+          pinchDist0 = d;
+        }
+      }, {passive:false});
+
+      svgEl.addEventListener('touchend', ev => {
+        ev.preventDefault();
+        if(tValid && (Date.now()-t1t)<TAP_TIME && !wasPinching){
+          tValid=false;
+          const touch = ev.changedTouches[0];
+          if(!touch) return;
+          const el0 = document.elementFromPoint(touch.clientX, touch.clientY);
+          if(!el0) return;
+          let el = el0, depth=0;
+          while(el && el !== svgEl && depth<10){
+            if(el.hasAttribute && (el.hasAttribute("data-room-status")||el.hasAttribute("data-amenity")||(el.id&&el.id.startsWith("Photo_Node")))){
+              if(typeof el.onclick==="function") el.onclick(ev);
+              break;
+            }
+            el=el.parentNode; depth++;
+          }
+        }
+        if(ev.touches.length < 2){ pinching=false; }
+        // RESET the pinch lock ONLY when all fingers leave the screen
+        if(ev.touches.length === 0){ panStartPan=null; wasPinching=false; }
+      }, {passive:false});
+
+    } else {
+      // Desktop: use svg-pan-zoom normally
+      svgPanZoom = window.svgPanZoom(svg, {
+        zoomEnabled: true, controlIconsEnabled: false,
+        fit: true, center: true, minZoom: 0.5, maxZoom: 25,
+        zoomScaleSensitivity: 0.4, contain: false,
+      });
+
+      // Apply per-floor initial zoom so all floors look equally zoomed-in
+      const _iz_d = FLOORS[floorKey].initialZoom;
+      if(_iz_d && _iz_d !== 1){ svgPanZoom.zoomBy(_iz_d); svgPanZoom.center(); }
+    }
+
+    colorizeRooms();
+    labelOtherAmenities();
+    wirePhotoNodes();
+    wireStreetViewLines();
+  } catch(e){
+    container.innerHTML = `<div class="loading" style="color:var(--status-busy)">
+      <h2 style="color:var(--text-primary);margin-bottom:8px">Map Not Found</h2>
+      <p>Place: <code style="background:var(--bg-surface);padding:4px 8px;border-radius:4px;color:var(--highlight)">static/maps/${FLOORS[floorKey].svg.split('/').pop()}</code></p>
+    </div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  COLORIZE ROOMS (exact ID match — Room_24_NB and Lab_24_OB stay distinct)
+// ═══════════════════════════════════════════════════
+function colorizeRooms(){
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+
+  svg.querySelectorAll(".room-label-overlay").forEach(el => el.remove());
+
+  // Catch every Room/Lab/Seminar/Conf variant the SVG might use
+  const roomEls = svg.querySelectorAll('[id^="Room_"], [id^="Lab_"], [id^="Lab"], [id^="Seminar_"], [id^="Conf_"], [id^="S-"]');
+
+  roomEls.forEach(el => {
+    const svgId = el.id;
+    const room = findRoomByExactId(svgId);
+
+    const hasData = !!room;
+    const isFree = hasData && room.status === "free";
+
+    let fillColor, strokeColor;
+    if(!hasData){
+      fillColor = "#7a8892"; strokeColor = "#a8afb5";
+    } else if(isFree){
+      fillColor = "#5cbe8e"; strokeColor = "#a8d9c1";
+    } else {
+      fillColor = "#e07a72"; strokeColor = "#f0a8a2";
+    }
+
+    el.setAttribute("fill", fillColor);
+    el.setAttribute("fill-opacity", "0.8");
+    el.setAttribute("stroke", strokeColor);
+    el.setAttribute("stroke-width", "5");
+    el.setAttribute("data-room-status", hasData ? room.status : "unknown");
+    el.setAttribute("pointer-events", "all");
+
+    // Label
+    let bbox; try { bbox = el.getBBox(); } catch(e){ return; }
+    const cx = bbox.x + bbox.width/2, cy = bbox.y + bbox.height/2;
+
+    let displayName = svgId.replace(/_NB|_OB/, "").replace(/_/g, " ");
+    const statusText = !hasData ? "● NO DATA" : isFree ? "● FREE" : "● IN USE";
+
+    const nameFont = 42;
+    const statusFont = 26;
+    const charW = nameFont * 0.55;
+    const maxChars = Math.max(4, Math.floor(bbox.width / charW));
+    if(displayName.length > maxChars){
+      displayName = displayName.slice(0, Math.max(1, maxChars - 1)) + "…";
+    }
+
+    const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    group.setAttribute("class", "room-label-overlay");
+    group.setAttribute("pointer-events", "none");
+
+    const nameText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    nameText.setAttribute("x", cx);
+    nameText.setAttribute("y", cy - nameFont * 0.35);
+    nameText.setAttribute("fill", "#ffffff");
+    nameText.setAttribute("font-size", nameFont);
+    nameText.setAttribute("font-family", "'Outfit', sans-serif");
+    nameText.setAttribute("font-weight", "800");
+    nameText.setAttribute("text-anchor", "middle");
+    nameText.setAttribute("dominant-baseline", "central");
+    nameText.setAttribute("paint-order", "stroke");
+    nameText.setAttribute("stroke", "rgba(0,0,0,0.6)");
+    nameText.setAttribute("stroke-width", nameFont * 0.08);
+    nameText.textContent = displayName;
+
+    const statLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    statLabel.setAttribute("x", cx);
+    statLabel.setAttribute("y", cy + statusFont * 0.6);
+    statLabel.setAttribute("fill", "#ffffff");
+    statLabel.setAttribute("font-size", statusFont);
+    statLabel.setAttribute("font-family", "'Outfit', sans-serif");
+    statLabel.setAttribute("font-weight", "700");
+    statLabel.setAttribute("text-anchor", "middle");
+    statLabel.setAttribute("dominant-baseline", "central");
+    statLabel.setAttribute("opacity", "0.95");
+    statLabel.textContent = statusText;
+
+    group.appendChild(nameText);
+    group.appendChild(statLabel);
+
+    const viewport = svg.querySelector(".svg-pan-zoom_viewport");
+    (viewport || el.parentNode).appendChild(group);
+
+    el.onclick = (e) => {
+      e.stopPropagation();
+      openSchedule(svgId);
+    };
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  LABEL OTHER AMENITIES (Cafeteria, VC_Office, etc.)
+//  Shows name only, no color fill. Truncates if too long.
+//  Amenities are clickable too — they show their name in the schedule panel.
+// ═══════════════════════════════════════════════════
+function labelOtherAmenities(){
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+
+  // Floor/page names + clip paths + helper IDs to skip entirely
+  const IGNORE_EXACT = new Set([
+    "Group", "clip0_0_1", "clip0_6_24", "clip0_6_25",
+    "path-132-inside-1_6_24",
+    "Ground_Floor", "First_Floor", "Second_Floor",
+    "Third_Floor", "Fourth_Floor", "Basement",
+    "Parking_Basement", "Campus", "Building"
+  ]);
+
+  // Compute SVG total area to skip elements that span the whole map
+  let svgArea = 0;
+  try {
+    const vb = svg.viewBox.baseVal;
+    if(vb) svgArea = vb.width * vb.height;
+  } catch(e){}
+
+  const allNamed = svg.querySelectorAll('[id]');
+  allNamed.forEach(el => {
+    const id = el.id;
+    if(!id || IGNORE_EXACT.has(id)) return;
+
+    // svg-pan-zoom internals: skip viewport-XXXXX and any pan/zoom helpers
+    if(id.startsWith("viewport-")) return;
+    if(id.startsWith("svg-pan-zoom")) return;
+
+    if(id.startsWith("Vector")) return;
+    if(id.startsWith("clip")) return;
+    if(id.startsWith("path-")) return;
+    if(id.startsWith("Room_") || id.startsWith("Lab_") || id.startsWith("Lab") || id.startsWith("Conf_")) return;
+    if(id.startsWith("Seminar_") || id.startsWith("S-")) return;
+    if(id.startsWith("Photo_Node")) return;
+    if(id.startsWith("StreetView")) return;
+
+    // Skip floor name elements (Ground_Floor, Floor_21, Floor21, Floor31, Floor 41 etc.)
+    if(/^(floor|level)[_\s-]?\d*[a-z]?$/i.test(id)) return;
+    if(/^floor\d+$/i.test(id)) return;
+    if(/_floor$/i.test(id)) return;
+
+    // This is an amenity / other named element
+    let bbox; try { bbox = el.getBBox(); } catch(e){ return; }
+    if(bbox.width < 10 || bbox.height < 10) return;
+
+    // Skip elements that cover more than 30% of the SVG (main building outlines)
+    const area = bbox.width * bbox.height;
+    if(svgArea > 0 && area > svgArea * 0.3) return;
+
+    drawAmenityLabel(svg, el, bbox, id);
+  });
+}
+
+function drawAmenityLabel(svg, el, bbox, id){
+  const cx = bbox.x + bbox.width/2;
+  const cy = bbox.y + bbox.height/2;
+
+  // Decode HTML entities and clean up the name
+  let displayName = id
+    .replace(/_/g, " ")
+    .replace(/&#38;/g, "&")
+    .replace(/&amp;/g, "&");
+
+  // Use a UNIFORM font size based on a typical room size
+  const fontSize = 38;
+  const charWidth = fontSize * 0.55;
+  const maxChars = Math.max(4, Math.floor(bbox.width / charWidth));
+
+  if(displayName.length > maxChars){
+    displayName = displayName.slice(0, Math.max(1, maxChars - 1)) + "…";
+  }
+
+  // ─── Make amenity clickable ───
+  el.setAttribute("data-amenity", "true");
+  el.setAttribute("pointer-events", "all");
+  el.style.cursor = "pointer";
+  el.onclick = (e) => {
+    e.stopPropagation();
+    openAmenitySchedule(id);
+  };
+
+  const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  group.setAttribute("class", "room-label-overlay");
+  group.setAttribute("pointer-events", "none");
+
+  const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  text.setAttribute("x", cx);
+  text.setAttribute("y", cy);
+  text.setAttribute("fill", "#ece7dd");
+  text.setAttribute("font-size", fontSize);
+  text.setAttribute("font-family", "'Outfit', sans-serif");
+  text.setAttribute("font-weight", "600");
+  text.setAttribute("text-anchor", "middle");
+  text.setAttribute("dominant-baseline", "central");
+  text.setAttribute("paint-order", "stroke");
+  text.setAttribute("stroke", "rgba(0,0,0,0.7)");
+  text.setAttribute("stroke-width", fontSize * 0.12);
+  text.setAttribute("opacity", "0.92");
+  text.textContent = displayName;
+
+  group.appendChild(text);
+  const viewport = svg.querySelector(".svg-pan-zoom_viewport");
+  (viewport || el.parentNode).appendChild(group);
+}
+
+// ─── Schedule panel for amenities (no timetable, just name) ───
+function openAmenitySchedule(amenityId){
+  const panel = document.getElementById("schedulePanel");
+  const title = document.getElementById("dpTitle");
+  const statusTag = document.getElementById("dpStatus");
+  const nowBox = document.getElementById("dpNow");
+  const body = document.getElementById("dpBody");
+
+  // Full clean name
+  const fullName = amenityId
+    .replace(/_/g, " ")
+    .replace(/&#38;/g, "&")
+    .replace(/&amp;/g, "&");
+
+  title.textContent = fullName;
+  statusTag.className = "status-tag unknown";
+  statusTag.textContent = "Facility";
+  statusTag.style.color = "";
+
+  nowBox.innerHTML = `<div class="dp-now">
+    <div class="label">Type</div>
+    <h3 style="color:var(--accent)">${fullName}</h3>
+    <p style="margin-top:6px">Campus facility / amenity</p>
+  </div>`;
+  body.innerHTML = '<div class="empty">No schedule data — this is a facility, not a classroom.</div>';
+  panel.classList.add("open");
+}
+
+function wirePhotoNodes(){
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+  svg.querySelectorAll('[id^="Photo_Node"]').forEach(node => {
+    node.style.display = panoMode ? "block" : "none";
+    if(panoMode){
+      const nodeId = node.id;
+      const hasPano = panoramas.includes(nodeId);
+      node.setAttribute("fill", hasPano ? "#5eb1a8" : "#7a8892");
+      node.setAttribute("fill-opacity", "1");
+      node.setAttribute("stroke", "#ffffff");
+      node.setAttribute("stroke-width", "5");
+      node.onclick = (e) => {
+        e.stopPropagation();
+        if(hasPano) openPano(nodeId);
+        else alert(`360° photo not found.\nSave: static/pano/${nodeId}.jpg`);
+      };
+    }
+  });
+}
+
+function wireStreetViewLines(){
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+  svg.querySelectorAll('[id^="StreetView"]').forEach(line => {
+    line.style.display = panoMode ? "block" : "none";
+    if(panoMode){
+      line.setAttribute("stroke", "#5eb1a8");
+      line.setAttribute("stroke-width", "8");
+      line.setAttribute("stroke-opacity", "0.85");
+      line.setAttribute("fill", "none");
+    }
+  });
+}
+
+function togglePanoMode(){
+  panoMode = !panoMode;
+  document.getElementById("panoToggle").classList.toggle("active", panoMode);
+  wirePhotoNodes();
+  wireStreetViewLines();
+}
+
+// ─── Panorama: canvas-resize large images before giving to Pannellum ───
+// ═══════════════════════════════════════════════════
+//  CUSTOM STRIP PANORAMA VIEWER
+//  These images are ~6-8:1 aspect ratio cylindrical strips,
+//  NOT equirectangular 360° spheres. We display them full-height
+//  and let the user drag left/right to pan.
+// ═══════════════════════════════════════════════════
+
+let _panoCurrentNode = null;
+let _panoDragActive = false;
+let _panoDragStartX = 0;
+let _panoImgStartLeft = 0;
+let _panoHintTimer = null;
+
+function _panoClamp(val, min, max){ return Math.max(min, Math.min(max, val)); }
+
+function getPanoX() {
+    const img = document.getElementById("panoImg");
+    return parseFloat(img.style.backgroundPositionX) || 0;
+}
+
+function _panoSetup(){
+  const vp = document.getElementById("panoViewport");
+
+  // Inertia state
+  let _velX = 0, _lastX = 0, _lastT = 0, _rafId = null;
+
+  function _stopInertia(){ if(_rafId){ cancelAnimationFrame(_rafId); _rafId = null; } }
+
+  function _startInertia(){
+    _stopInertia();
+    let vel = _velX;
+    function frame(){
+      if(Math.abs(vel) < 0.5){ _rafId = null; return; }
+      _panoApplyPan(getPanoX() + vel);
+      vel *= 0.92;          
+      _rafId = requestAnimationFrame(frame);
+    }
+    _rafId = requestAnimationFrame(frame);
+  }
+
+  // ── Mouse drag ──
+  vp.addEventListener("mousedown", e => {
+    _stopInertia();
+    _panoDragActive = true;
+    _panoDragStartX = e.clientX;
+    _panoImgStartLeft = getPanoX();
+    _lastX = e.clientX; _lastT = performance.now();
+    _velX = 0;
+    vp.classList.add("dragging");
+    e.preventDefault();
+  });
+  window.addEventListener("mousemove", e => {
+    if(!_panoDragActive) return;
+    const now = performance.now();
+    const dt = now - _lastT || 16;
+    _velX = (e.clientX - _lastX) / dt * 16;   
+    _lastX = e.clientX; _lastT = now;
+    _panoApplyPan(_panoImgStartLeft + (e.clientX - _panoDragStartX));
+  });
+  window.addEventListener("mouseup", () => {
+    if(!_panoDragActive) return;
+    _panoDragActive = false;
+    document.getElementById("panoViewport").classList.remove("dragging");
+    _startInertia();
+  });
+
+  // ── Touch drag ──
+  let _touchStartX = 0, _touchImgLeft = 0;
+  vp.addEventListener("touchstart", e => {
+    _stopInertia();
+    _touchStartX = e.touches[0].clientX;
+    _touchImgLeft = getPanoX();
+    _lastX = _touchStartX; _lastT = performance.now();
+    _velX = 0;
+    e.stopPropagation();
+  }, {passive:true});
+  vp.addEventListener("touchmove", e => {
+    const now = performance.now();
+    const dt = now - _lastT || 16;
+    const cx = e.touches[0].clientX;
+    _velX = (cx - _lastX) / dt * 16;
+    _lastX = cx; _lastT = now;
+    _panoApplyPan(_touchImgLeft + (cx - _touchStartX));
+    e.stopPropagation();
+  }, {passive:true});
+  vp.addEventListener("touchend", () => { _startInertia(); }, {passive:true});
+}
+
+function _panoApplyPan(newLeft){
+  // No clamping needed, infinite repeat-x handles the looping
+  const img = document.getElementById("panoImg");
+  img.style.backgroundPositionX = newLeft + "px";
+}
+
+function openPano(nodeId){
+  _panoCurrentNode = nodeId;
+  const overlay = document.getElementById("panoOverlay");
+  const loading = document.getElementById("panoLoading");
+  const imgDiv = document.getElementById("panoImg");
+  const hint = document.getElementById("panoHint");
+
+  document.getElementById("panoTitle").textContent = nodeId.replace(/_/g, " ");
+  overlay.classList.add("active");
+  document.body.style.overflow = "hidden";
+  document.documentElement.style.overflow = "hidden";
+
+  // Show loading, hide image and reset position
+  loading.style.display = "flex";
+  loading.innerHTML = "⏳ Loading panorama…";
+  imgDiv.style.opacity = "0";
+  imgDiv.style.backgroundPositionX = "0px"; 
+  hint.classList.remove("hide");
+
+  const url = `/static/pano/${nodeId}.jpg`;
+  
+  // Preload in memory so we don't flash a broken image
+  const tempImg = new Image();
+  tempImg.onload = () => {
+    loading.style.display = "none";
+    imgDiv.style.backgroundImage = `url('${url}')`;
+    imgDiv.style.opacity = "1";
+
+    if(_panoHintTimer) clearTimeout(_panoHintTimer);
+    _panoHintTimer = setTimeout(() => hint.classList.add("hide"), 2500);
+  };
+  tempImg.onerror = () => {
+    loading.innerHTML = "⚠️ Image not found. Check file path or connection.";
+  };
+  tempImg.src = url;
+
+  // Node list
+  const list = document.getElementById("panoNodeList");
+  list.innerHTML = panoramas.map(id => {
+    const label = id.replace("Photo_Node_", "");
+    return `<button class="pn-btn ${id===nodeId?'active':''}" onclick="openPano('${id}')">${label}</button>`;
+  }).join("");
+
+  requestAnimationFrame(() => {
+    const active = list.querySelector(".pn-btn.active");
+    if(active) active.scrollIntoView({inline:"center", block:"nearest"});
+  });
+}
+
+function closePano(){
+  document.getElementById("panoOverlay").classList.remove("active");
+  document.body.style.overflow = "";
+  document.documentElement.style.overflow = "";
+  const imgDiv = document.getElementById("panoImg");
+  imgDiv.style.backgroundImage = "none"; // Release memory
+  _panoCurrentNode = null;
+}
+
+// Init drag listeners once on page load
+document.addEventListener("DOMContentLoaded", _panoSetup);
+
+
+// Schedule
+async function openSchedule(svgId){
+  const panel = document.getElementById("schedulePanel");
+  const title = document.getElementById("dpTitle");
+  const statusTag = document.getElementById("dpStatus");
+  const nowBox = document.getElementById("dpNow");
+  const body = document.getElementById("dpBody");
+
+  // Pretty title
+  //   "Room_26_OB" → "Room 26 (OB Block)"
+  //   "Lab_54_OB"  → "Lab 54 (OB Block)"
+  //   "Lab_80"     → "Lab 80"
+  //   "Seminar_4"  → "Seminar 4"
+  //   "S-04_NB"    → "Seminar 4"
+  let displayTitle;
+  const sMatch = svgId.match(/^(?:Seminar_|S-0?)(\d+)/i);
+  if(sMatch){
+    displayTitle = "Seminar " + parseInt(sMatch[1], 10);
+  } else if(svgId.endsWith("_OB")){
+    displayTitle = svgId.replace("_OB", "").replace(/_/g, " ") + "  (OB Block)";
+  } else if(svgId.endsWith("_NB")){
+    displayTitle = svgId.replace("_NB", "").replace(/_/g, " ") + "  (NB Block)";
+  } else {
+    displayTitle = svgId.replace(/_/g, " ");
+  }
+  title.textContent = displayTitle;
+
+  const cur = findRoomByExactId(svgId);
+
+  if(cur){
+    statusTag.className = "status-tag " + cur.status;
+    statusTag.textContent = cur.status;
+    statusTag.style.color = "";
+    if(cur.status === "occupied"){
+      nowBox.innerHTML = `<div class="dp-now">
+        <div class="label">Currently in session</div>
+        <h3>${cur.subject || "—"}</h3>
+        <p>👤 ${cur.teacher || "—"}</p>
+        <p>📋 Section ${cur.section || "—"} · ${cur.program || ""}</p>
+        <p>⏰ Until ${cur.until || "—"}</p>
+      </div>`;
+    } else {
+      nowBox.innerHTML = `<div class="dp-now">
+        <div class="label">Status</div>
+        <h3 style="color:var(--status-free)">Room is currently free</h3>
+      </div>`;
+    }
+  } else {
+    statusTag.className = "status-tag unknown";
+    statusTag.textContent = "no data";
+    statusTag.style.color = "";
+    nowBox.innerHTML = `<div class="dp-now">
+      <div class="label">Status</div>
+      <h3 style="color:var(--text-muted)">No timetable data for this room</h3>
+    </div>`;
+  }
+
+  body.innerHTML = '<div class="loading">Loading today\'s schedule...</div>';
+  panel.classList.add("open");
+
+  if(!cur){ body.innerHTML = '<div class="empty">—</div>'; return; }
+
+  const d = await api("/api/room/" + encodeURIComponent(cur.room_id) + "/schedule");
+  if(!d || !d.schedule || !d.schedule.length){
+    body.innerHTML = '<div class="empty">No classes scheduled today</div>';
+    return;
+  }
+  const now = new Date().toTimeString().slice(0,5);
+  body.innerHTML = `<h4 class="title">📅 ${d.day} · ${d.schedule.length} classes</h4>` +
+    d.schedule.map(s => {
+      const isNow = s.start_time <= now && s.end_time > now;
+      return `<div class="ss">
+        <div class="ss-t">${s.start_time}–${s.end_time}</div>
+        <div class="ss-i"><h4>${s.subject}</h4><p>${s.teacher} · Sec ${s.section} · ${s.program}</p></div>
+        ${isNow ? '<div class="ss-now">NOW</div>' : ''}
+      </div>`;
+    }).join("");
+}
+function closeSchedule(){ document.getElementById("schedulePanel").classList.remove("open"); }
+
+// ═══════════════════════════════════════════════════
+//  SEARCH (room mode + live-teacher mode)
+// ═══════════════════════════════════════════════════
+let searchMode = "room";   // "room" or "teacher"
+
+function setSearchMode(mode){
+  searchMode = mode;
+  const input = document.getElementById("searchInput");
+  document.getElementById("smRoom").classList.toggle("active", mode==="room");
+  document.getElementById("smTeacher").classList.toggle("active", mode==="teacher");
+  input.value = "";
+  input.placeholder = mode === "room"
+    ? "Search for a room..."
+    : "Search a teacher (only currently teaching)...";
+  document.getElementById("searchResults").classList.remove("open");
+
+  // In teacher mode, show ALL currently-teaching faculty when input is empty
+  if(mode === "teacher") onSearch("");
+}
+
+function onSearch(q){
+  if(searchMode === "room") return onSearchRoom(q);
+  return onSearchTeacher(q);
+}
+
+// ─── Room search (existing behavior) ───
+function onSearchRoom(q){
+  const res = document.getElementById("searchResults");
+  if(!q || q.length < 1){ res.classList.remove("open"); return; }
+  const pool = allRoomsCache.length ? allRoomsCache : rooms;
+  const filtered = pool.filter(r =>
+    r.room_id.toLowerCase().includes(q.toLowerCase()) ||
+    r.room_id.replace(/_/g," ").toLowerCase().includes(q.toLowerCase())
+  ).slice(0, 10);
+  if(!filtered.length){
+    res.innerHTML = '<div class="sr-item" style="color:var(--text-muted);cursor:default;padding:14px">No rooms found</div>';
+    res.classList.add("open"); return;
+  }
+  res.innerHTML = filtered.map(r => `
+    <div class="sr-item" onclick="goToRoom('${r.room_id}')">
+      <div class="rd ${r.status}"></div>
+      <div class="rn">${r.room_id.replace(/_/g," ")}</div>
+      <div class="rt">${r.status === "free" ? "Free" : "In use"}</div>
+    </div>
+  `).join("");
+  res.classList.add("open");
+}
+
+// ─── Teacher search (live, current lectures only) ───
+let _teacherSearchTimer = null;
+function onSearchTeacher(q){
+  // Debounce 200ms so we don't hammer the API on every keystroke
+  if(_teacherSearchTimer) clearTimeout(_teacherSearchTimer);
+  _teacherSearchTimer = setTimeout(() => doTeacherSearch(q), 200);
+}
+
+async function doTeacherSearch(q){
+  const res = document.getElementById("searchResults");
+  res.innerHTML = '<div class="sr-item" style="color:var(--text-muted);cursor:default;padding:14px">Loading...</div>';
+  res.classList.add("open");
+
+  const data = await api("/api/teachers/search?q=" + encodeURIComponent(q || ""));
+  if(!data || !data.length){
+    res.innerHTML = `<div class="sr-item" style="color:var(--text-muted);cursor:default;padding:14px">
+      ${q ? `No teacher matching "${q}" is currently teaching.` : "No classes are currently in session."}
+    </div>`;
+    res.classList.add("open"); return;
+  }
+
+  res.innerHTML = data.slice(0, 25).map(t => {
+    const roomDisplay = t.room_id.replace(/_NB|_OB/, "").replace(/_/g," ");
+    return `
+      <div class="tr-item" onclick="goToTeacherClass('${t.room_id}')">
+        <div class="tr-name">${t.teacher}</div>
+        <div class="tr-meta">📚 ${t.subject} · <strong>${roomDisplay}</strong></div>
+        <div class="tr-meta">Sec ${t.section || "—"} · ${t.program || ""}</div>
+        <div class="tr-time">⏰ ${t.start_time}–${t.end_time}</div>
+      </div>`;
+  }).join("");
+  res.classList.add("open");
+}
+
+function goToTeacherClass(roomId){
+  document.getElementById("searchResults").classList.remove("open");
+  // Reuse existing goToRoom to zoom + open schedule panel
+  goToRoom(roomId);
+}
+
+function goToRoom(roomId){
+  document.getElementById("searchResults").classList.remove("open");
+  document.getElementById("searchInput").value = roomId.replace(/_/g," ");
+
+  const svg = document.querySelector("#svgContainer svg");
+  if(!svg) return;
+
+  // Reverse Seminar mapping: "S-04_NB" (timetable) → "Seminar_4" (SVG)
+  const candidates = [roomId];
+  const sMatch = roomId.match(/^S-0?(\d+)_NB$/i);
+  if(sMatch) candidates.push(`Seminar_${parseInt(sMatch[1], 10)}`);
+
+  let el = null;
+  for(const c of candidates){
+    el = svg.querySelector(`[id="${c}"]`);
+    if(el) break;
+  }
+
+  if(!el){
+    alert(`${roomId.replace(/_/g," ")} is not on the ${FLOORS[currentFloor].name}. Try another floor.`);
+    return;
+  }
+
+  // Zoom to the element
+  try {
+    const bbox = el.getBBox();
+    const cx = bbox.x + bbox.width/2;
+    const cy = bbox.y + bbox.height/2;
+    if(svgPanZoom){
+      svgPanZoom.resetZoom();
+      svgPanZoom.fit();
+      svgPanZoom.center();
+      svgPanZoom.zoom(3);
+      const sizes = svgPanZoom.getSizes();
+      svgPanZoom.pan({
+        x: sizes.width/2 - cx * sizes.realZoom,
+        y: sizes.height/2 - cy * sizes.realZoom,
+      });
+    }
+    openSchedule(el.id);
+  } catch(e){}
+}
+
+document.addEventListener("click", e => {
+  if(!e.target.closest(".map-search")) document.getElementById("searchResults").classList.remove("open");
+  if(!e.target.closest(".layers-btn")) document.getElementById("layersPanel").classList.remove("open");
+});
+
+// Layers
+function buildFloorList(){
+  const list = document.getElementById("floorList");
+  list.innerHTML = Object.entries(FLOORS).map(([key,f]) => `
+    <div class="lp-row ${key===currentFloor?'active':''}" onclick="switchFloor('${key}')">
+      <div class="dot"></div>${f.name}
+    </div>`).join("");
+}
+function toggleLayers(){ buildFloorList(); document.getElementById("layersPanel").classList.toggle("open"); }
+function switchFloor(key){
+  document.getElementById("layersPanel").classList.remove("open");
+  if(key === currentFloor) return;
+  loadFloorMap(key);
+}
+
+// View toggle
+function setView(v){
+  currentView = v;
+  document.getElementById("btn2D").classList.toggle("active", v==="2d");
+  document.getElementById("btn3D").classList.toggle("active", v==="3d");
+  document.getElementById("svgContainer").style.display = v==="2d" ? "flex" : "none";
+  document.getElementById("view3d").classList.toggle("active", v==="3d");
+  document.getElementById("mapSearch").style.display = v==="2d" ? "block" : "none";
+  document.querySelector(".layers-btn").style.display = v==="2d" ? "block" : "none";
+  document.getElementById("panoToggle").style.display = v==="2d" ? "flex" : "none";
+  document.querySelector(".floor-badge").style.display = v==="2d" ? "block" : "none";
+  document.querySelector(".zoom-ctrl").style.display = v==="2d" ? "flex" : "none";
+
+  if(v === "3d"){
+    // Check if GLB file exists
+    fetch("/static/3d/campus.glb", {method:"HEAD"}).then(r => {
+      const mv = document.getElementById("modelViewer");
+      const ph = document.getElementById("model3dPlaceholder");
+      if(r.ok){ mv.style.display = "block"; ph.style.display = "none"; }
+      else { mv.style.display = "none"; ph.style.display = "block"; }
+    }).catch(() => {});
+  }
+}
+
+// Zoom — slider mapped logarithmically to svg-pan-zoom's actual zoom level
+const ZOOM_MIN = 0.5, ZOOM_MAX = 25;
+function _zoomToSlider(z){
+  // log-scale 0.5..25 -> 0..100
+  const lz = Math.log(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)));
+  return Math.round(((lz - Math.log(ZOOM_MIN)) / (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN))) * 100);
+}
+function _sliderToZoom(v){
+  const lz = Math.log(ZOOM_MIN) + (v/100) * (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN));
+  return Math.exp(lz);
+}
+function syncSlider(){
+  if(!svgPanZoom) return;
+  const sl = document.getElementById("zoomSlider");
+  if(sl) sl.value = _zoomToSlider(svgPanZoom.getZoom());
+}
+function zoomIn(){ if(svgPanZoom){ svgPanZoom.zoomIn(); syncSlider(); } }
+function zoomOut(){ if(svgPanZoom){ svgPanZoom.zoomOut(); syncSlider(); } }
+function zoomReset(){
+  if(!svgPanZoom) return;
+  svgPanZoom.resetZoom();
+  svgPanZoom.fit();
+  svgPanZoom.center();
+  // Re-apply per-floor initial zoom so reset matches the original view
+  const iz = FLOORS[currentFloor] && FLOORS[currentFloor].initialZoom;
+  if(iz && iz !== 1){ svgPanZoom.zoomBy(iz); svgPanZoom.center(); }
+  syncSlider();
+}
+// Slider drag → zoom (toward viewport center)
+(function(){
+  const sl = document.getElementById("zoomSlider");
+  if(!sl) return;
+  sl.addEventListener("input", () => {
+    if(!svgPanZoom) return;
+    const target = _sliderToZoom(parseFloat(sl.value));
+    const sizes = svgPanZoom.getSizes();
+    const oldZoom = svgPanZoom.getZoom();
+    const oldPan = svgPanZoom.getPan();
+    // Keep current viewport center fixed during slider drag
+    const cx = sizes.width/2, cy = sizes.height/2;
+    const svgX = (cx - oldPan.x) / oldZoom;
+    const svgY = (cy - oldPan.y) / oldZoom;
+    svgPanZoom.zoom(target);
+    svgPanZoom.pan({ x: cx - svgX * target, y: cy - svgY * target });
+  });
+})();
+// Periodically sync slider to catch wheel/pinch-driven zoom changes
+setInterval(syncSlider, 250);
+
+async function logout(){
+  await fetch("/admin/logout", {method:"POST"}).catch(()=>{});
+  location.href = "/";
+}
+
+// Boot
+async function boot(){
+  // Fix 4: ensure schedule panel is always closed on load
+  closeSchedule();
+  await loadAllRooms();
+  await loadPanoramas();
+  await loadFloorMap("basement");
+}
+setInterval(async () => {
+  if(currentView !== "2d") return;
+  await loadRooms(currentFloor);
+  await loadStats();
+  colorizeRooms();
+  labelOtherAmenities();   // re-render amenity names too — colorizeRooms wipes ALL labels
+}, 15000);
+
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape"){ closeSchedule(); closePano(); document.getElementById("layersPanel").classList.remove("open"); }
+});
+
+boot();
+</script>
+</body>
+</html>

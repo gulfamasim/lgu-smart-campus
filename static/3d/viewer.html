@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<!-- ============================================================
+     LGU University — Exterior Campus 3D Viewer
+     Model file : LGU_University_Model.glb  (same directory)
+     Library    : Google model-viewer v3.5.0
+     ============================================================ -->
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="LGU University Campus — Interactive 3D Exterior Viewer" />
+  <title>LGU University — 3D Campus Viewer</title>
+
+  <!-- ── Google Fonts ──────────────────────────────────────────── -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Mono:wght@300;400&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- ── Model Viewer (ES module) ──────────────────────────────── -->
+  <script
+    type="module"
+    src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
+  ></script>
+
+  <style>
+    /* =============================================================
+       1. DESIGN TOKENS
+       ============================================================= */
+    :root {
+      --clr-bg          : #0c0e11;
+      --clr-surface     : rgba(255, 255, 255, 0.04);
+      --clr-border      : rgba(255, 255, 255, 0.09);
+      --clr-text        : #e9e7e1;
+      --clr-muted       : rgba(233, 231, 225, 0.42);
+      --clr-accent      : #c9aa70;
+      --clr-accent-alt  : #4f80a1;
+      --clr-error       : #c0392b;
+      --font-display    : 'Cormorant Garamond', Georgia, serif;
+      --font-ui         : 'DM Mono', 'Courier New', monospace;
+      --ease-out        : cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      --dur-fast        : 0.25s;
+      --dur-med         : 0.4s;
+      --dur-slow        : 0.8s;
+      --pad-edge        : clamp(18px, 3vw, 36px);
+      --pad-bottom      : clamp(18px, 3vh, 28px);
+    }
+
+    /* =============================================================
+       2. RESET
+       ============================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* =============================================================
+       3. BASE
+       ============================================================= */
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--clr-bg);
+      color: var(--clr-text);
+      font-family: var(--font-ui);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =============================================================
+       4. MODEL VIEWER
+       ============================================================= */
+    #viewer {
+      width: 100%;
+      height: 100dvh;
+      background-color: transparent;
+      --poster-color: transparent;
+      --progress-bar-color: transparent;
+      --progress-bar-height: 0px;
+    }
+
+    /* =============================================================
+       5. TOP ACCENT LINE
+       ============================================================= */
+    .top-line {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 2px;
+      z-index: 200;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        transparent           0%,
+        var(--clr-accent)    28%,
+        var(--clr-accent-alt) 72%,
+        transparent          100%
+      );
+      opacity: 0.65;
+    }
+
+    /* =============================================================
+       6. LOADING OVERLAY
+       ============================================================= */
+    .loader {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      background: var(--clr-bg);
+      transition: opacity var(--dur-slow) ease, visibility var(--dur-slow) ease;
+    }
+
+    .loader.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader__title {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5.5vw, 62px);
+      font-weight: 300;
+      letter-spacing: 0.08em;
+      color: var(--clr-text);
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .loader__title em {
+      color: var(--clr-accent);
+      font-style: normal;
+    }
+
+    .loader__subtitle {
+      font-size: 9px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+      margin-top: -12px;
+    }
+
+    .loader__track {
+      width: min(300px, 68vw);
+      height: 1px;
+      background: var(--clr-border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .loader__fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: var(--clr-accent);
+      transition: width var(--dur-med) ease;
+    }
+
+    .loader__status {
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+    }
+
+    .loader__status.is-error { color: var(--clr-error); }
+
+    /* =============================================================
+       7. HEADER  (top-left brand · top-right specs)
+       ============================================================= */
+    .header {
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 10;
+      padding: var(--pad-edge) var(--pad-edge) 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+      transition: opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .header.is-faded { opacity: 0; }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .brand__eyebrow {
+      font-size: 9px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--clr-accent);
+    }
+
+    .brand__name {
+      font-family: var(--font-display);
+      font-size: clamp(20px, 2.8vw, 36px);
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      color: var(--clr-text);
+    }
+
+    .brand__tagline {
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+      margin-top: 1px;
+    }
+
+    .specs {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: right;
+    }
+
+    .specs__row {
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+    }
+
+    .specs__row b {
+      color: var(--clr-accent);
+      font-weight: 400;
+      margin-left: 6px;
+    }
+
+    /* =============================================================
+       8. BOTTOM HUD  (centered control hints)
+       ============================================================= */
+    .hud {
+      position: fixed;
+      bottom: var(--pad-bottom);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .hud.is-faded { opacity: 0; }
+
+    .hud__pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      background: var(--clr-surface);
+      border: 1px solid var(--clr-border);
+      border-radius: 2px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .hud__icon {
+      width: 13px;
+      height: 13px;
+      opacity: 0.50;
+      flex-shrink: 0;
+    }
+
+    .hud__label {
+      font-size: 8.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+    }
+
+    .hud__divider {
+      width: 1px;
+      height: 18px;
+      background: var(--clr-border);
+    }
+
+    /* =============================================================
+       9. BOTTOM-LEFT META BUG
+       ============================================================= */
+    .meta {
+      position: fixed;
+      bottom: var(--pad-bottom);
+      left: var(--pad-edge);
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .meta__line {
+      font-size: 8px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+    }
+
+    .meta__line b {
+      color: var(--clr-accent-alt);
+      font-weight: 400;
+    }
+
+    /* =============================================================
+       10. AR BUTTON  (model-viewer slot)
+       ============================================================= */
+    #ar-button {
+      position: absolute;
+      bottom: var(--pad-bottom, 28px);
+      right: var(--pad-edge, 28px);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      font-family: var(--font-ui);
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--clr-muted);
+      white-space: nowrap;
+      background: var(--clr-surface);
+      border: 1px solid var(--clr-border);
+      border-radius: 2px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      cursor: pointer;
+      transition:
+        color            var(--dur-fast) var(--ease-out),
+        border-color     var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out);
+    }
+
+    #ar-button:hover,
+    #ar-button:focus-visible {
+      color: var(--clr-accent);
+      border-color: var(--clr-accent);
+      background: rgba(201, 170, 112, 0.07);
+      outline: none;
+    }
+
+    #ar-button svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      opacity: 0.8;
+      flex-shrink: 0;
+    }
+
+    /* =============================================================
+       11. RESPONSIVE
+       ============================================================= */
+    @media (max-width: 600px) {
+      .specs { display: none; }
+      .meta  { display: none; }
+    }
+
+    @media (max-width: 420px) {
+      .hud__pill:last-of-type,
+      .hud__divider:last-of-type { display: none; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ════════════════════════════════════════════════════════════
+       1. TOP ACCENT LINE
+       ════════════════════════════════════════════════════════════ -->
+  <div class="top-line" aria-hidden="true"></div>
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       2. LOADING OVERLAY
+       ════════════════════════════════════════════════════════════ -->
+  <div class="loader" id="loader" role="status" aria-live="polite">
+    <h1 class="loader__title">LGU <em>·</em> University</h1>
+    <p class="loader__subtitle">Campus Exterior Model</p>
+    <div class="loader__track" aria-hidden="true">
+      <div class="loader__fill" id="loaderFill"></div>
+    </div>
+    <p class="loader__status" id="loaderStatus">Initializing model…</p>
+  </div>
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       3. HEADER
+       ════════════════════════════════════════════════════════════ -->
+  <header class="header" id="header" aria-label="Model information">
+
+    <div class="brand">
+      <span class="brand__eyebrow">Architectural Review</span>
+      <span class="brand__name">LGU University</span>
+      <span class="brand__tagline">Exterior 3D Visualization</span>
+    </div>
+
+    <div class="specs" aria-label="Model dimensions">
+      <div class="specs__row">Width  <b>218 m</b></div>
+      <div class="specs__row">Depth  <b>115 m</b></div>
+      <div class="specs__row">Height  <b>48 m</b></div>
+    </div>
+
+  </header>
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       4. MODEL VIEWER
+       ────────────────────────────────────────────────────────────
+       ORBIT FORMAT  →  "{azimuth}deg {polar}deg {radius}"
+         azimuth : horizontal spin  (0° = front)
+         polar   : vertical angle   (0° = top / 90° = horizon)
+         radius  : distance in metres
+
+       CAMERA CONSTRAINTS
+         polar  min 42° → user cannot flip over the top
+         polar  max 85° → user cannot go underground
+         radius 80–900m → prevents wall-clipping / losing the model
+         FOV   12–65°   → controls detail-zoom to overview-zoom
+       ════════════════════════════════════════════════════════════ -->
+  <model-viewer
+    id="viewer"
+    src="LGU_University_Model.glb"
+    alt="LGU University campus exterior 3D model — 218 × 115 × 48 m"
+
+    exposure="1.15"
+    shadow-intensity="1.2"
+    shadow-softness="0.8"
+    environment-image="neutral"
+    tone-mapping="neutral"
+
+    camera-orbit="35deg 65deg 380m"
+    camera-target="0m 10m 0m"
+    bounds="tight"
+
+    min-camera-orbit="auto 42deg 80m"
+    max-camera-orbit="auto 85deg 900m"
+    min-field-of-view="12deg"
+    max-field-of-view="65deg"
+
+    camera-controls
+    touch-action="pan-y"
+    auto-rotate
+    auto-rotate-delay="3500"
+    rotation-per-second="8deg"
+    interpolation-decay="80"
+
+    ar
+    ar-modes="scene-viewer webxr quick-look"
+    ar-scale="fixed"
+  >
+
+    <button id="ar-button" slot="ar-button" aria-label="View in augmented reality">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+        <line x1="12" y1="22.08" x2="12" y2="12"/>
+      </svg>
+      View in AR
+    </button>
+
+    <div slot="progress-bar" style="display:none;" aria-hidden="true"></div>
+
+  </model-viewer>
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       5. BOTTOM HUD  (control hints)
+       ════════════════════════════════════════════════════════════ -->
+  <nav class="hud" id="hud" aria-label="Viewer controls">
+
+    <div class="hud__pill">
+      <svg class="hud__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="12" cy="12" r="2.5"/>
+        <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/>
+        <path d="M5.6 5.6l2.5 2.5M15.9 15.9l2.5 2.5M18.4 5.6l-2.5 2.5M8.1 15.9l-2.5 2.5"/>
+      </svg>
+      <span class="hud__label">Drag to orbit</span>
+    </div>
+
+    <div class="hud__divider" aria-hidden="true"></div>
+
+    <div class="hud__pill">
+      <svg class="hud__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M11 4H4v7"/><path d="M13 20h7v-7"/><path d="M4 20 20 4"/>
+      </svg>
+      <span class="hud__label">Scroll to zoom</span>
+    </div>
+
+    <div class="hud__divider" aria-hidden="true"></div>
+
+    <div class="hud__pill">
+      <svg class="hud__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M18 11V6a2 2 0 0 0-4 0v5"/>
+        <path d="M14 10V4a2 2 0 0 0-4 0v6"/>
+        <path d="M10 10.5V6a2 2 0 0 0-4 0v8a6 6 0 0 0 12 0v-3a2 2 0 0 0-4 0"/>
+      </svg>
+      <span class="hud__label">Pinch to zoom</span>
+    </div>
+
+  </nav>
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       6. BOTTOM-LEFT META BUG
+       ════════════════════════════════════════════════════════════ -->
+  <aside class="meta" aria-label="Model metadata">
+    <div class="meta__line"><b>EXT</b> · Exterior geometry only</div>
+    <div class="meta__line">Scale <b>1 : 1</b> metres</div>
+    <div class="meta__line">LGU_University_Model<b>.glb</b></div>
+  </aside>
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       SCRIPT
+       ────────────────────────────────────────────────────────────
+       • Drives the loading overlay  (progress → auto-dismiss)
+       • Fades header + HUD after inactivity, restores on activity
+       • Pauses auto-rotate on user interaction, resumes after idle
+       ════════════════════════════════════════════════════════════ -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ── Config ─────────────────────────────────────────────── */
+      const CFG = {
+        FADE_DELAY         : 4000,  // ms before UI fades
+        AUTO_ROTATE_RESUME : 5000,  // ms after interaction before auto-rotate resumes
+        LOADER_DISMISS_WAIT: 650,   // ms after load before overlay fades out
+      };
+
+      /* ── DOM refs ───────────────────────────────────────────── */
+      const viewer = document.getElementById('viewer');
+      const loader = document.getElementById('loader');
+      const fill   = document.getElementById('loaderFill');
+      const status = document.getElementById('loaderStatus');
+      const header = document.getElementById('header');
+      const hud    = document.getElementById('hud');
+
+      /* ── Progress label map ─────────────────────────────────── */
+      const PROGRESS_STEPS = [
+        { at:  0, msg: 'Initializing model…'  },
+        { at: 25, msg: 'Loading geometry…'     },
+        { at: 55, msg: 'Processing materials…' },
+        { at: 80, msg: 'Building scene…'       },
+        { at: 95, msg: 'Almost ready…'         },
+      ];
+
+      function getProgressLabel(pct) {
+        let label = PROGRESS_STEPS[0].msg;
+        for (const step of PROGRESS_STEPS) {
+          if (pct >= step.at) label = step.msg;
+        }
+        return label;
+      }
+
+      /* ── model-viewer: progress ─────────────────────────────── */
+      viewer.addEventListener('progress', (e) => {
+        const pct = Math.round(e.detail.totalProgress * 100);
+        fill.style.width   = pct + '%';
+        status.textContent = getProgressLabel(pct);
+      });
+
+      /* ── model-viewer: load ─────────────────────────────────── */
+      viewer.addEventListener('load', () => {
+        fill.style.width   = '100%';
+        status.textContent = 'Ready';
+        setTimeout(() => loader.classList.add('is-hidden'), CFG.LOADER_DISMISS_WAIT);
+      });
+
+      /* ── model-viewer: error ────────────────────────────────── */
+      viewer.addEventListener('error', () => {
+        fill.style.background = 'var(--clr-error)';
+        status.classList.add('is-error');
+        status.textContent = 'Failed to load LGU_University_Model.glb — verify the file path.';
+      });
+
+      /* ── UI fade on inactivity ──────────────────────────────── */
+      let fadeTimer = null;
+
+      function showUI() {
+        header.classList.remove('is-faded');
+        hud.classList.remove('is-faded');
+        clearTimeout(fadeTimer);
+        fadeTimer = setTimeout(() => {
+          header.classList.add('is-faded');
+          hud.classList.add('is-faded');
+        }, CFG.FADE_DELAY);
+      }
+
+      viewer.addEventListener('camera-change', showUI);
+      viewer.addEventListener('mouseenter',    showUI);
+      viewer.addEventListener('touchstart',    showUI, { passive: true });
+
+      /* ── Auto-rotate: pause on interaction, resume after idle ── */
+      let resumeTimer = null;
+
+      viewer.addEventListener('camera-change', (e) => {
+        if (e.detail.source === 'user-interaction') {
+          viewer.autoRotate = false;
+          clearTimeout(resumeTimer);
+          resumeTimer = setTimeout(() => {
+            viewer.autoRotate = true;
+          }, CFG.AUTO_ROTATE_RESUME);
+        }
+      });
+
+    })();
+  </script>
+
+</body>
+</html>

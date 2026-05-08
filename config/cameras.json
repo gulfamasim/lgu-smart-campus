@@ -1,0 +1,28 @@
+{
+  "_README": "Edit this file to switch between video files and live RTSP streams. Each camera defines its source type and the spots it primarily covers. Overlapping backup spots are handled in parking_engine.py.",
+
+  "Cam1": {
+    "source": "static/parking_feeds/Cam1.mp4",
+    "type": "file",
+    "primary_spots": ["Spot_23", "Spot_24", "Spot_25", "Spot_26", "Spot_27", "Spot_28"],
+    "backup_spots": []
+  },
+  "Cam2": {
+    "source": "static/parking_feeds/Cam2.mp4",
+    "type": "file",
+    "primary_spots": ["Spot_15", "Spot_16", "Spot_17"],
+    "backup_spots": ["Spot_3", "Spot_4", "Spot_5", "Spot_6", "Spot_7"]
+  },
+  "Cam3": {
+    "source": "static/parking_feeds/Cam3.mp4",
+    "type": "file",
+    "primary_spots": ["Spot_1", "Spot_2", "Spot_3", "Spot_4", "Spot_5", "Spot_6", "Spot_7"],
+    "backup_spots": []
+  }
+
+  ,"_FUTURE_RTSP_EXAMPLE": {
+    "Cam1": { "source": "rtsp://192.168.1.101:554/stream1", "type": "rtsp" },
+    "Cam2": { "source": "rtsp://192.168.1.102:554/stream1", "type": "rtsp" },
+    "Cam3": { "source": "rtsp://192.168.1.103:554/stream1", "type": "rtsp" }
+  }
+}
